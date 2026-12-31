@@ -1,4 +1,4 @@
-export const APP_TITLE = '小明冇錢買Siumingotchi';
+export const APP_TITLE = 'Siumingotchi';
 export const GAME_NAME = 'Siumingotchi';
 
 export const STORAGE_KEYS = Object.freeze({
