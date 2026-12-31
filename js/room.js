@@ -252,13 +252,11 @@ export class RoomController {
             ${cribsHtml}
           </div>
 
-          <div class="room-rug" aria-hidden="true"></div>
-
-          <div class="room-toys" aria-hidden="true">
-            <span class="toy-block toy-block--a">A</span>
-            <span class="toy-block toy-block--b">B</span>
-            <span class="toy-ball"></span>
-          </div>
+          <img class="furn furn-tv" src="assets/room/tv.png" alt="" aria-hidden="true" />
+          <img class="furn furn-sofa" src="assets/room/sofa.png" alt="" aria-hidden="true" />
+          <img class="furn furn-fridge" src="assets/room/fridge.png" alt="" aria-hidden="true" />
+          <img class="furn furn-rug" src="assets/room/rug.png" alt="" aria-hidden="true" />
+          <img class="furn furn-dumbbells" src="assets/room/dumbbells.png" alt="" aria-hidden="true" />
 
           <div class="pet-stage">
             ${awakePetsHtml}
