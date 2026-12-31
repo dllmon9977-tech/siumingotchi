@@ -14,6 +14,8 @@ import {
   TEEN_LOCK_FEED_COUNT,
   TWINS_PROBABILITY,
   WORK_CONFIG,
+  ACTIVITY_CONFIG,
+  IQ_CONFIG,
 } from './config.js';
 import { appendLog, createDefaultPet, createEmptySave } from './save.js';
 
@@ -221,6 +223,41 @@ export function getAvailableFoodsForPet(pet) {
 
 export function isStageUnlockedForWorkAndShop(stage) {
   return stage === 'teen' || stage === 'adult';
+}
+
+export function isIqUnlocked(stage) {
+  return IQ_CONFIG.unlockStages.includes(stage);
+}
+
+export function getActivityCooldownRemainingMs(pet, activityId, nowMs = Date.now()) {
+  const cfg = ACTIVITY_CONFIG[activityId];
+  if (!cfg || !pet) return 0;
+  const last = activityId === 'drama' ? pet.activities?.lastDramaAt : pet.activities?.lastSchoolAt;
+  if (!last) return 0;
+  return Math.max(0, last + cfg.cooldownMs - nowMs);
+}
+
+export function doActivity(save, petId, activityId, nowMs = Date.now()) {
+  const { pet, error } = getActivePet(save, petId);
+  if (error) return { ok: false, error };
+  const cfg = ACTIVITY_CONFIG[activityId];
+  if (!cfg) return { ok: false, error: '冇呢個活動' };
+  if (!isIqUnlocked(pet.stage)) return { ok: false, error: '青年期解鎖：青年／成人先可以睇短劇同返學！' };
+  if (pet.isSleeping) return { ok: false, error: `「${pet.name}」瞓緊覺` };
+  if (pet.health.isSick) return { ok: false, error: `「${pet.name}」病緊，休息先啦` };
+  const cdMs = getActivityCooldownRemainingMs(pet, activityId, nowMs);
+  if (cdMs > 0) return { ok: false, error: `${cfg.name}冷卻中，仲要等約 ${Math.ceil(cdMs / 60000)} 分鐘`, cooldownMs: cdMs };
+  if (cfg.energy < 0 && pet.stats.energy < -cfg.energy) {
+    return { ok: false, error: `精力不足（需要 ${-cfg.energy} 精力，目前 ${pet.stats.energy}）` };
+  }
+  pet.stats.iq = clamp((pet.stats.iq ?? IQ_CONFIG.defaultValue) + cfg.iq, IQ_CONFIG.min, IQ_CONFIG.max);
+  pet.stats.happy = clamp(pet.stats.happy + cfg.happy);
+  pet.stats.energy = clamp(pet.stats.energy + cfg.energy);
+  if (!pet.activities) pet.activities = { lastDramaAt: null, lastSchoolAt: null };
+  if (activityId === 'drama') pet.activities.lastDramaAt = nowMs; else pet.activities.lastSchoolAt = nowMs;
+  const note = activityId === 'drama' ? '心情 +15、智商 -5，睇到停唔到！' : '智商 +10、心情 -10、精力 -10，學到嘢但好攰！';
+  appendLog(save, `「${pet.name}」去${cfg.name}：${note}（智商 ${pet.stats.iq}/100）`, nowMs);
+  return { ok: true, activity: cfg, iq: pet.stats.iq };
 }
 
 export function getSleepRemainingSeconds(pet) {

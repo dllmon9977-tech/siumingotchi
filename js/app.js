@@ -9,6 +9,7 @@ import {
   STORAGE_KEYS,
   TEEN_LOCK_FEED_COUNT,
   WORK_CONFIG,
+  ACTIVITY_CONFIG,
 } from './config.js';
 import {
   decodeSaveCode,
@@ -21,6 +22,9 @@ import {
   bathPet,
   buyShopItem,
   cleanPoop,
+  doActivity,
+  getActivityCooldownRemainingMs,
+  isIqUnlocked,
   createNewPendingSave,
   doCardboardWork,
   feedPet,
@@ -108,6 +112,7 @@ class SiumingotchiApp {
       panelWallet: document.getElementById('panel-wallet'),
       workShopLocked: document.getElementById('work-shop-locked'),
       workBox: document.getElementById('work-box'),
+      activityBox: document.getElementById('activity-box'),
       shopBox: document.getElementById('shop-box'),
       renameForm: document.getElementById('rename-form'),
       renameInput: document.getElementById('rename-input'),
@@ -319,6 +324,19 @@ class SiumingotchiApp {
       this.persist();
       this.renderAll();
       this.showToast(`執紙皮賺咗 $${res.earned}！（-${WORK_CONFIG.energyCost} 精力）`);
+    });
+
+    // Activity click delegation （睇短劇 / 返學）
+    this.el.activityBox.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-activity]');
+      if (!btn || !this.save) return;
+      const pet = this.getSelectedPet();
+      if (!pet) return;
+      const res = doActivity(this.save, pet.id, btn.getAttribute('data-activity'), Date.now());
+      if (!res.ok) { this.showToast(res.error, true); return; }
+      this.persist(); this.renderAll();
+      const lastLog = this.save.logs[this.save.logs.length - 1];
+      if (lastLog) this.showToast(lastLog.text);
     });
 
     // Shop click delegation (buy / equip / preview)
@@ -677,6 +695,9 @@ class SiumingotchiApp {
       { key: 'clean', label: '🫧 清潔', val: pet.stats.clean },
       { key: 'energy', label: '⚡ 精力', val: pet.stats.energy },
     ];
+    if (isIqUnlocked(pet.stage)) {
+      statDefs.push({ key: 'iq', label: '🧠 智商', val: pet.stats.iq ?? 50 });
+    }
 
     this.el.statsGrid.innerHTML = statDefs
       .map(
@@ -747,8 +768,22 @@ class SiumingotchiApp {
 
     const unlocked = isStageUnlockedForWorkAndShop(pet.stage);
     this.el.workShopLocked.hidden = unlocked;
+    this.renderActivityBox();
     this.renderWorkBox();
     this.renderShopBox();
+  }
+
+  renderActivityBox() {
+    const pet = this.getSelectedPet();
+    if (!pet || !this.save || !this.el.activityBox) return;
+    const unlocked = isIqUnlocked(pet.stage);
+    const rows = Object.values(ACTIVITY_CONFIG).map((cfg) => {
+      const cdMs = getActivityCooldownRemainingMs(pet, cfg.id, Date.now());
+      const disabled = !unlocked || cdMs > 0 || pet.isSleeping || pet.health.isSick || pet.health.hasRunAway || (cfg.energy < 0 && pet.stats.energy < -cfg.energy);
+      const label = !unlocked ? '🔒 青年期解鎖' : cdMs > 0 ? `⏳ 冷卻中 ${formatDurationHms(cdMs).slice(3)}` : `${cfg.emoji} ${cfg.name}`;
+      return `<div class="activity-row"><span><strong>${cfg.emoji} ${cfg.name}</strong> <span class="activity-info">${cfg.desc}・冷卻 30 分鐘</span></span><button type="button" class="btn btn--primary btn--sm" data-activity="${cfg.id}" ${disabled ? 'disabled' : ''}>${label}</button></div>`;
+    }).join('');
+    this.el.activityBox.innerHTML = `<strong>🧠 智商活動</strong>${unlocked ? `<span class="activity-info"> 目前智商 ${pet.stats.iq ?? 50}/100</span>` : '<span class="activity-info"> 青年期解鎖智商</span>'}${rows}`;
   }
 
   renderWorkBox() {

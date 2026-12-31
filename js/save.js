@@ -243,6 +243,7 @@ export function createDefaultPet({
       happy: 80,
       clean: 90,
       energy: 90,
+      iq: 50,
     },
     decayTimers: {
       hungerSec: 0,
@@ -273,6 +274,7 @@ export function createDefaultPet({
       history: [],
     },
     equippedItems: [],
+    activities: { lastDramaAt: null, lastSchoolAt: null },
   };
 }
 
@@ -300,6 +302,7 @@ export function migratePet(rawPet, index = 0, nowMs = Date.now()) {
     happy: clampStat(rawStats.happy ?? src.happy, defaults.stats.happy),
     clean: clampStat(rawStats.clean ?? src.clean, defaults.stats.clean),
     energy: clampStat(rawStats.energy ?? src.energy, defaults.stats.energy),
+    iq: clampStat(rawStats.iq ?? src.iq, defaults.stats.iq),
   };
 
   const rawTimers = isPlainObject(src.decayTimers) ? src.decayTimers : {};
@@ -366,6 +369,13 @@ export function migratePet(rawPet, index = 0, nowMs = Date.now()) {
     history,
     // Old saves have no rainbowColor -> null (rolled once when rainbow locks)
     rainbowColor: RAINBOW_COLORS.includes(rawBranch.rainbowColor) ? rawBranch.rainbowColor : null,
+  };
+
+  const rawActivities = isPlainObject(src.activities) ? src.activities : {};
+  merged.activities = {
+    ...rawActivities,
+    lastDramaAt: Number.isFinite(Number(rawActivities.lastDramaAt)) && rawActivities.lastDramaAt !== null ? Number(rawActivities.lastDramaAt) : null,
+    lastSchoolAt: Number.isFinite(Number(rawActivities.lastSchoolAt)) && rawActivities.lastSchoolAt !== null ? Number(rawActivities.lastSchoolAt) : null,
   };
 
   merged.equippedItems = Array.isArray(src.equippedItems)

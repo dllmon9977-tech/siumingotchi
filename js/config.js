@@ -270,6 +270,13 @@ export const WORK_CONFIG = Object.freeze({
   ]),
 });
 
+export const IQ_CONFIG = Object.freeze({ min: 0, max: 100, defaultValue: 50, unlockStages: Object.freeze(['teen', 'adult']) });
+
+export const ACTIVITY_CONFIG = Object.freeze({
+  drama: Object.freeze({ id: 'drama', name: '睇短劇', emoji: '📱', cooldownMs: 30 * MINUTE_MS, happy: 15, iq: -5, energy: 0, desc: '心情 +15、智商 -5' }),
+  school: Object.freeze({ id: 'school', name: '返學', emoji: '🎒', cooldownMs: 30 * MINUTE_MS, happy: -10, iq: 10, energy: -10, desc: '智商 +10、心情 -10、精力 -10' }),
+});
+
 export const SHOP_ITEMS = Object.freeze([
   {
     id: 'red_scarf',
