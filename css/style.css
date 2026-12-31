@@ -1905,3 +1905,17 @@ button {
 .room-rug::before,.room-rug::after{content:"";position:absolute;bottom:10px;width:52px;height:22px;z-index:4;background:linear-gradient(90deg,#8b7cf0 0 10px,#6f5fe0 10px 14px,#c9c2e8 14px 38px,#6f5fe0 38px 42px,#8b7cf0 42px 52px);border:2px solid #5f4fd0;border-radius:7px;box-shadow:0 3px 4px rgba(80,60,140,.35)}
 .room-rug::before{left:18px;transform:rotate(-8deg)}
 .room-rug::after{left:34px;bottom:30px;transform:rotate(10deg) scale(.85)}
+
+/* D room artwork background */
+.baby-room{background:url('../assets/room/d-room.jpg') center 32%/cover no-repeat !important;min-height:560px}
+.room-wall,.room-floor{background:transparent !important;border:none !important}
+.room-bunting,.arch-window,.room-toys{display:none !important}
+.room-floor::before,.room-floor::after{display:none !important}
+.room-rug{background:transparent !important;border:none !important}
+.weather-pill{position:absolute;top:10px;left:10px;z-index:8}
+.cribs-row{margin-top:210px}
+.bb-crib{background:transparent !important;border-color:transparent !important;box-shadow:none !important}
+.bb-crib::before,.bb-crib::after,.crib-headboard,.crib-rails,.crib-pillow{display:none !important}
+.crib-mattress{background:transparent !important}
+.crib-blanket{display:none !important}
+.pet-stage{z-index:6}
