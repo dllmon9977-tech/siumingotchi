@@ -1896,3 +1896,7 @@ button {
   .sprite-frame { width: 66px; height: 62px; }
   .sprite-frame--compact { width: 58px; height: 54px; }
 }
+
+/* sofa visibility fix */
+.room-floor::before{z-index:3 !important;bottom:64px !important}
+.room-rug{z-index:1 !important}
