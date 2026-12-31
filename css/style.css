@@ -249,7 +249,7 @@ button {
 /* Weather pill: left wall, clear of window and furniture */
 .weather-pill {
   position: absolute;
-  top: 84px; left: 14px;
+  top: 58px; left: 12px;
   z-index: 6;
   max-width: 196px;
   padding: 7px 12px;
@@ -266,7 +266,7 @@ button {
 /* Sleep countdown plaque */
 .sleep-plaque {
   position: absolute;
-  top: 128px; left: 14px;
+  top: 100px; left: 12px;
   z-index: 7;
   padding: 8px 12px;
   border-radius: 14px;
@@ -300,44 +300,44 @@ button {
 }
 .furn-rug {
   left: 50%; bottom: 0;
-  width: 334px; height: 122px; object-fit: fill;
+  width: 312px; height: 118px; object-fit: fill;
   transform: translateX(-50%);
   z-index: 1;
 }
 .furn-tv {
-  left: 158px; bottom: 100px;
-  width: 134px;
+  left: 150px; bottom: 134px;
+  width: 118px; height: auto;
   z-index: 2;
 }
 .furn-fridge {
-  right: 4px; bottom: 86px;
-  width: 86px;
+  right: 6px; bottom: 130px;
+  width: 72px; height: auto;
   z-index: 2;
 }
 .furn-sofa {
-  right: 48px; bottom: 40px;
-  width: 178px;
+  right: 54px; bottom: 94px;
+  width: 150px; height: auto;
   z-index: 3;
 }
 .furn-dumbbells {
-  left: 14px; bottom: 10px;
-  width: 74px;
+  left: 12px; bottom: 16px;
+  width: 62px; height: auto;
   z-index: 4;
 }
 
 /* ---- Crib(s): bed.png as the bed, sleeper tucks inside ---- */
 .cribs-row {
   position: absolute;
-  left: 4px; bottom: 62px;
+  left: 4px; bottom: 106px;
   display: flex; gap: 6px;
   z-index: 3;
 }
 .bb-crib {
   position: relative;
-  width: 152px; height: 197px;
+  width: 132px; height: 135px;
   background: url('../assets/room/bed.png') center bottom / contain no-repeat;
 }
-.bb-crib--twin { width: 112px; height: 145px; }
+.bb-crib--twin { width: 98px; height: 100px; }
 .crib-headboard, .crib-rails, .crib-pillow { display: none; }
 .crib-mattress { position: absolute; inset: 0; }
 .crib-sleeper {
@@ -379,7 +379,7 @@ button {
 }
 .pet-actor {
   position: absolute;
-  bottom: 30px;
+  bottom: 22px;
   transform: translateX(-50%);
   border: none; background: transparent; padding: 2px;
   display: flex; flex-direction: column; align-items: center; gap: 2px;
@@ -424,17 +424,17 @@ button {
   .room-wall { height: 306px; }
   .room-floor { height: 222px; }
   .arch-window { width: 176px; height: 176px; top: 18px; right: 12px; border-width: 10px; }
-  .weather-pill { top: 76px; font-size: .74rem; max-width: 168px; }
-  .sleep-plaque { top: 118px; }
+  .weather-pill { top: 54px; font-size: .74rem; max-width: 168px; }
+  .sleep-plaque { top: 94px; }
   .room-bunting { transform: scale(.88); transform-origin: top left; }
-  .furn-tv { left: 142px; bottom: 96px; width: 112px; }
-  .furn-fridge { width: 66px; bottom: 88px; }
-  .furn-sofa { width: 158px; right: 42px; bottom: 38px; }
-  .furn-rug { width: 300px; height: 110px; }
-  .furn-dumbbells { width: 66px; }
-  .cribs-row { bottom: 58px; }
-  .bb-crib { width: 136px; height: 176px; }
-  .bb-crib--twin { width: 100px; height: 130px; }
+  .furn-tv { left: 136px; bottom: 126px; width: 104px; }
+  .furn-fridge { width: 62px; bottom: 122px; }
+  .furn-sofa { width: 134px; right: 46px; bottom: 88px; }
+  .furn-rug { width: 286px; }
+  .furn-dumbbells { width: 56px; }
+  .cribs-row { bottom: 100px; }
+  .bb-crib { width: 120px; height: 122px; }
+  .bb-crib--twin { width: 90px; height: 92px; }
   .pet-actor .sprite-frame { width: 68px; height: 64px; }
   .pet-actor--twin .sprite-frame { width: 58px; height: 54px; }
 }
