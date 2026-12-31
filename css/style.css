@@ -246,18 +246,18 @@ button {
 .sky-rain span:nth-child(4) { animation-delay: .6s; }
 @keyframes rain-fall { 0% { transform: translateY(0) rotate(14deg); opacity: 1; } 100% { transform: translateY(38px) rotate(14deg); opacity: 0; } }
 
-/* Weather pill: left wall, clear of window and furniture */
+/* Weather pill: top-left under the bunting, clear of the crib */
 .weather-pill {
   position: absolute;
-  top: 58px; left: 12px;
+  top: 62px; left: 10px;
   z-index: 6;
-  max-width: 196px;
-  padding: 7px 12px;
+  max-width: 182px;
+  padding: 6px 10px;
   border-radius: 999px;
   background: rgba(255,253,249,.96);
   border: 2px solid #d9c8ec;
   color: #4a4460;
-  font-size: .8rem;
+  font-size: .76rem;
   font-weight: 700;
   box-shadow: 0 3px 10px rgba(70,60,130,.2);
   white-space: nowrap;
@@ -266,7 +266,7 @@ button {
 /* Sleep countdown plaque */
 .sleep-plaque {
   position: absolute;
-  top: 100px; left: 12px;
+  top: 106px; left: 10px;
   z-index: 7;
   padding: 8px 12px;
   border-radius: 14px;
@@ -310,12 +310,12 @@ button {
   z-index: 2;
 }
 .furn-fridge {
-  right: 6px; bottom: 130px;
-  width: 72px; height: auto;
+  right: 4px; bottom: 126px;
+  width: 86px; height: auto;
   z-index: 2;
 }
 .furn-sofa {
-  right: 54px; bottom: 94px;
+  right: 64px; bottom: 94px;
   width: 150px; height: auto;
   z-index: 3;
 }
@@ -424,12 +424,12 @@ button {
   .room-wall { height: 306px; }
   .room-floor { height: 222px; }
   .arch-window { width: 176px; height: 176px; top: 18px; right: 12px; border-width: 10px; }
-  .weather-pill { top: 54px; font-size: .74rem; max-width: 168px; }
-  .sleep-plaque { top: 94px; }
+  .weather-pill { top: 60px; font-size: .72rem; max-width: 164px; }
+  .sleep-plaque { top: 102px; }
   .room-bunting { transform: scale(.88); transform-origin: top left; }
   .furn-tv { left: 136px; bottom: 126px; width: 104px; }
-  .furn-fridge { width: 62px; bottom: 122px; }
-  .furn-sofa { width: 134px; right: 46px; bottom: 88px; }
+  .furn-fridge { width: 76px; bottom: 118px; }
+  .furn-sofa { width: 134px; right: 56px; bottom: 88px; }
   .furn-rug { width: 286px; }
   .furn-dumbbells { width: 56px; }
   .cribs-row { bottom: 100px; }
