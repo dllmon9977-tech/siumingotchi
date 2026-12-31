@@ -1,3 +1,24 @@
 {
-  "ready": []
+  "ready": [
+    "egg_girl.png",
+    "egg_boy.png",
+    "baby_girl.png",
+    "baby_boy.png",
+    "child_girl.png",
+    "child_boy.png",
+    "child_egg.png",
+    "child_tea.png",
+    "child_bread.png",
+    "child_macaroni.png",
+    "teen_girl.png",
+    "teen_boy.png",
+    "teen_egg.png",
+    "teen_tea.png",
+    "teen_bread.png",
+    "teen_macaroni.png",
+    "adult_egg.png",
+    "adult_tea.png",
+    "adult_bread.png",
+    "adult_macaroni.png"
+  ]
 }
