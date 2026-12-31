@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>小明冇錢買Siumingotchi</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23ffdce6'/%3E%3Ccircle cx='12' cy='15' r='2.2' fill='%231f1a18'/%3E%3Ccircle cx='20' cy='15' r='2.2' fill='%231f1a18'/%3E%3Cpath d='M13 20q3 3 6 0' fill='none' stroke='%233c2b26' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <h1 class="app-title">小明冇錢買Siumingotchi</h1>
+      <div class="header-meta">
+        <span class="wallet-chip" id="header-wallet">💰 $0</span>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- Full-frame pastel BB room -->
+      <section class="room-section" aria-label="BB 房間">
+        <div id="room-root"></div>
+      </section>
+
+      <!-- Toast feedback -->
+      <div id="toast-bar" class="toast-bar" role="status" aria-live="polite" hidden></div>
+
+      <!-- Hatch / Naming Screen (shown when pendingHatch exists) -->
+      <section id="hatch-panel" class="card hatch-card" hidden>
+        <h2 class="card-title" id="hatch-title">準備孵化！</h2>
+        <p class="card-desc" id="hatch-subtitle"></p>
+        <div id="hatch-eggs" class="hatch-eggs"></div>
+        <form id="hatch-form" class="hatch-form" novalidate>
+          <div id="hatch-inputs" class="hatch-inputs"></div>
+          <p id="hatch-error" class="form-error" role="alert" hidden></p>
+          <button type="submit" class="btn btn--primary btn--full">孵化 BB！</button>
+        </form>
+      </section>
+
+      <!-- Main Gameplay Panels (hidden while awaiting hatch) -->
+      <div id="game-panels" hidden>
+        <!-- Twin switcher & Selected Pet Status -->
+        <section class="card status-card" aria-label="寵物狀態">
+          <div class="card-head">
+            <h2 class="card-title">狀態</h2>
+            <div id="twin-switcher" class="twin-switcher" hidden></div>
+          </div>
+          <div id="pet-summary" class="pet-summary"></div>
+          <div id="evolution-countdown" class="evo-countdown"></div>
+          <div id="stats-grid" class="stats-grid"></div>
+
+          <!-- Care Actions -->
+          <div class="care-actions" role="group" aria-label="照顧動作">
+            <button type="button" class="action-btn" data-action="focus-food">🍽️ 餵食</button>
+            <button type="button" class="action-btn" data-action="play">🎈 玩耍</button>
+            <button type="button" class="action-btn" data-action="sleep" id="btn-sleep">🌙 瞓覺</button>
+            <button type="button" class="action-btn" data-action="bath">🛁 沖涼</button>
+            <button type="button" class="action-btn" data-action="pat">🤚 摸摸</button>
+            <button type="button" class="action-btn" data-action="clean-poop" id="btn-poop">🧹 執便便</button>
+            <button type="button" class="action-btn" data-action="medicine" id="btn-medicine">💊 食藥</button>
+          </div>
+        </section>
+
+        <!-- Food & Branch -->
+        <section class="card food-card" id="food-section" aria-label="食物與分支">
+          <div class="card-head">
+            <h2 class="card-title">食物與分支</h2>
+            <span class="badge" id="food-stage-badge"></span>
+          </div>
+          <div id="food-list" class="food-grid"></div>
+          <div id="branch-box" class="branch-box"></div>
+        </section>
+
+        <!-- Work & Shop -->
+        <section class="card work-shop-card" aria-label="打工與商店">
+          <div class="card-head">
+            <h2 class="card-title">打工與商店</h2>
+            <span class="badge badge--wallet" id="panel-wallet">共用銀包：$0</span>
+          </div>
+          <div id="work-shop-locked" class="locked-notice" hidden>
+            🔒 <strong>青年期解鎖</strong>：BB 升到青年期或成人期先可以去執紙皮打工同行商店！
+          </div>
+          <div id="work-box" class="work-box"></div>
+          <div id="shop-box" class="shop-box"></div>
+        </section>
+
+        <!-- Rename & Growth -->
+        <section class="card growth-card" aria-label="改名與成長">
+          <h2 class="card-title">改名與成長</h2>
+          <form id="rename-form" class="rename-form" novalidate>
+            <input
+              type="text"
+              id="rename-input"
+              class="text-input"
+              maxlength="12"
+              placeholder="輸入新名字（最多 12 字）"
+              autocomplete="off"
+            />
+            <button type="submit" class="btn btn--secondary">改名</button>
+          </form>
+          <p id="rename-error" class="form-error" role="alert" hidden></p>
+          <div id="growth-timeline" class="growth-timeline"></div>
+        </section>
+
+        <!-- Logs -->
+        <section class="card logs-card" aria-label="照顧紀錄">
+          <div class="card-head">
+            <h2 class="card-title">紀錄</h2>
+            <span class="muted-text" id="logs-count">最新 80 條</span>
+          </div>
+          <ul id="logs-list" class="logs-list"></ul>
+        </section>
+
+        <!-- Save & Backup -->
+        <section class="card backup-card" aria-label="存檔備份">
+          <h2 class="card-title">存檔備份</h2>
+          <div class="storage-warning" role="note">
+            ⚠️ <strong>存檔提醒</strong>：本遊戲資料儲存在瀏覽器 <code>localStorage</code>。清除瀏覽器資料、使用無痕模式、換機，或者 iOS Safari 長時間冇開啟網頁，都有機會清除本地存檔，請定期複製存檔碼或下載 JSON 備份！
+          </div>
+
+          <div class="backup-block">
+            <label class="field-label" for="save-code-output">存檔碼（SG1）</label>
+            <div class="code-row">
+              <input type="text" id="save-code-output" class="text-input text-input--mono" readonly />
+              <button type="button" class="btn btn--primary" id="btn-copy-code">一鍵複製</button>
+            </div>
+          </div>
+
+          <div class="backup-block">
+            <label class="field-label" for="save-code-input">貼上存檔碼還原</label>
+            <div class="code-row">
+              <input type="text" id="save-code-input" class="text-input text-input--mono" placeholder="貼上 SG1.xxx.xxxxxxxx" />
+              <button type="button" class="btn btn--secondary" id="btn-restore-code">還原</button>
+            </div>
+            <p id="restore-error" class="form-error" role="alert" hidden></p>
+          </div>
+
+          <div class="backup-actions">
+            <button type="button" class="btn btn--secondary" id="btn-download-json">下載 JSON</button>
+            <label class="btn btn--secondary file-btn">
+              匯入 JSON
+              <input type="file" id="input-import-json" accept="application/json,.json" hidden />
+            </label>
+            <button type="button" class="btn btn--danger" id="btn-restart-game">重新開始</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Corrupt Save Recovery Modal -->
+  <div id="corrupt-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="corrupt-title" hidden>
+    <div class="modal-card">
+      <h2 id="corrupt-title" class="card-title">⚠️ 偵測到存檔損壞</h2>
+      <p class="card-desc">
+        原本嘅存檔 JSON 格式異常，系統已將原文安全備份到 <code>siumingotchi_save_v1_corrupt_backup</code>，冇靜靜覆蓋你嘅紀錄。請選擇還原方式：
+      </p>
+      <div class="backup-block">
+        <label class="field-label" for="corrupt-sg1-input">貼上 SG1 存檔碼還原</label>
+        <div class="code-row">
+          <input type="text" id="corrupt-sg1-input" class="text-input text-input--mono" placeholder="SG1...." />
+          <button type="button" class="btn btn--primary" id="btn-corrupt-restore-sg1">還原</button>
+        </div>
+        <p id="corrupt-error" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="backup-actions">
+        <label class="btn btn--secondary file-btn">
+          匯入 JSON 備份
+          <input type="file" id="input-corrupt-json" accept="application/json,.json" hidden />
+        </label>
+        <button type="button" class="btn btn--secondary" id="btn-download-corrupt">下載損壞原文</button>
+        <button type="button" class="btn btn--danger" id="btn-corrupt-new">放棄舊檔開新蛋</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
