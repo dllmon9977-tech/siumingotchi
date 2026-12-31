@@ -1,4 +1,4 @@
-import { BRANCH_META, GENDER_LABELS, SHOP_ITEM_MAP, STAGE_LABELS } from './config.js';
+import { BRANCH_META, GENDER_LABELS, RAINBOW_COLORS, RAINBOW_COLOR_LABELS, SHOP_ITEM_MAP, STAGE_LABELS } from './config.js';
 import { getDisplayedBranch } from './simulation.js';
 
 let manifestCache = { ready: [] };
@@ -92,8 +92,14 @@ export function getPetSpriteInfo(pet) {
   } else {
     const finalBranch = branch && BRANCH_META[branch] ? branch : 'egg';
     const meta = BRANCH_META[finalBranch];
-    filename = `adult_${finalBranch}.png`;
-    label = `成人・${meta.name}`;
+    if (finalBranch === 'rainbow') {
+      const color = RAINBOW_COLORS.includes(pet.branch?.rainbowColor) ? pet.branch.rainbowColor : 'purple';
+      filename = `adult_rainbow_${color}.png`;
+      label = `成人・${RAINBOW_COLOR_LABELS[color]}天線寶寶`;
+    } else {
+      filename = `adult_${finalBranch}.png`;
+      label = `成人・${meta.name}`;
+    }
     desc = meta.adultDesc;
     bg = meta.tint;
     border = meta.accent;

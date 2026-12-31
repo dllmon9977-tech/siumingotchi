@@ -36,7 +36,9 @@ export const GENDER_LABELS = Object.freeze({
   boy: '男',
 });
 
-export const BRANCH_IDS = Object.freeze(['egg', 'tea', 'bread', 'macaroni']);
+export const BRANCH_IDS = Object.freeze(['egg', 'tea', 'bread', 'macaroni', 'rainbow']);
+export const RAINBOW_COLORS = Object.freeze(['purple', 'green', 'yellow', 'red']);
+export const RAINBOW_COLOR_LABELS = Object.freeze({ purple: '紫色', green: '綠色', yellow: '黃色', red: '紅色' });
 export const TEEN_LOCK_FEED_COUNT = 5;
 
 export const BRANCH_META = Object.freeze({
@@ -79,6 +81,16 @@ export const BRANCH_META = Object.freeze({
     childDesc: '奶油圓（小朋友）',
     teenDesc: '淺粉紅正方形火腿片面冇花紋（青年）',
     adultDesc: '白碗火腿通、唔要青豆、有手腳',
+  },
+  rainbow: {
+    id: 'rainbow',
+    name: '天線寶寶',
+    shortName: '天線寶寶',
+    accent: '#b388eb',
+    tint: '#f3eaff',
+    childDesc: '彩虹 mochi（小朋友）',
+    teenDesc: '彩虹 mochi（青年）',
+    adultDesc: 'Q版天線寶寶（紫／綠／黃／紅隨機一色）',
   },
 });
 
@@ -160,6 +172,17 @@ export const FOODS = Object.freeze({
     branch: 'macaroni',
     tag: '+飽腹・火腿通分支',
   },
+  rainbow_candy: {
+    id: 'rainbow_candy',
+    name: '彩虹糖',
+    emoji: '🌈',
+    stages: ['teen', 'adult'],
+    hunger: 20,
+    happy: 20,
+    energy: 0,
+    branch: 'rainbow',
+    tag: '+飽腹+開心・天線寶寶分支',
+  },
   charsiu_rice: {
     id: 'charsiu_rice',
     name: '叉燒飯',
@@ -209,8 +232,8 @@ export const FOODS = Object.freeze({
 export const FOOD_ORDER_BY_STAGE = Object.freeze({
   baby: ['milk'],
   child: ['rice', 'candy'],
-  teen: ['egg', 'tea', 'bread', 'macaroni', 'candy'],
-  adult: ['rice', 'egg', 'tea', 'bread', 'macaroni', 'candy', 'charsiu_rice', 'mcdonalds', 'cannabis', 'beer'],
+  teen: ['egg', 'tea', 'bread', 'macaroni', 'rainbow_candy', 'candy'],
+  adult: ['rice', 'egg', 'tea', 'bread', 'macaroni', 'rainbow_candy', 'candy', 'charsiu_rice', 'mcdonalds', 'cannabis', 'beer'],
 });
 
 export const DECAY_INTERVALS_SEC = Object.freeze({

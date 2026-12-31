@@ -1,6 +1,7 @@
 import {
   BRANCH_IDS,
   MAX_LOGS,
+  RAINBOW_COLORS,
   SCHEMA_VERSION,
   STAGE_ORDER,
   STORAGE_KEYS,
@@ -267,7 +268,8 @@ export function createDefaultPet({
     branch: {
       current: null,
       locked: false,
-      counts: { egg: 0, tea: 0, bread: 0, macaroni: 0 },
+      counts: { egg: 0, tea: 0, bread: 0, macaroni: 0, rainbow: 0 },
+      rainbowColor: null,
       history: [],
     },
     equippedItems: [],
@@ -347,6 +349,7 @@ export function migratePet(rawPet, index = 0, nowMs = Date.now()) {
     tea: Math.max(0, Math.floor(safeNonNegNumber(rawCounts.tea, 0))),
     bread: Math.max(0, Math.floor(safeNonNegNumber(rawCounts.bread, 0))),
     macaroni: Math.max(0, Math.floor(safeNonNegNumber(rawCounts.macaroni, 0))),
+    rainbow: Math.max(0, Math.floor(safeNonNegNumber(rawCounts.rainbow, 0))),
   };
   const currentBranch = BRANCH_IDS.includes(rawBranch.current)
     ? rawBranch.current
@@ -361,6 +364,8 @@ export function migratePet(rawPet, index = 0, nowMs = Date.now()) {
     locked: Boolean(rawBranch.locked ?? (legacyBranchStr !== null)),
     counts,
     history,
+    // Old saves have no rainbowColor -> null (rolled once when rainbow locks)
+    rainbowColor: RAINBOW_COLORS.includes(rawBranch.rainbowColor) ? rawBranch.rainbowColor : null,
   };
 
   merged.equippedItems = Array.isArray(src.equippedItems)

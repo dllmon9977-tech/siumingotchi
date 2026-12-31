@@ -6,6 +6,7 @@ import {
   FOOD_ORDER_BY_STAGE,
   GENDER_LABELS,
   MAX_NAME_LENGTH,
+  RAINBOW_COLORS,
   MAX_POOP_COUNT,
   SHOP_ITEM_MAP,
   STAGE_LABELS,
@@ -160,7 +161,17 @@ export function getNextEvolutionInfo(pet, nowMs = Date.now()) {
 
 export function getTotalTeenBranchFeeds(pet) {
   const c = pet.branch?.counts || {};
-  return (c.egg || 0) + (c.tea || 0) + (c.bread || 0) + (c.macaroni || 0);
+  return BRANCH_IDS.reduce((sum, id) => sum + (c[id] || 0), 0);
+}
+
+// Lock branch; rainbow also rolls its adult colour ONCE and stores it in the save.
+export function lockBranch(pet, chosen, rng = Math.random) {
+  pet.branch.current = chosen;
+  pet.branch.locked = true;
+  if (chosen === 'rainbow' && !RAINBOW_COLORS.includes(pet.branch.rainbowColor)) {
+    pet.branch.rainbowColor = RAINBOW_COLORS[Math.floor(rng() * RAINBOW_COLORS.length) % RAINBOW_COLORS.length];
+  }
+  return pet.branch.rainbowColor || null;
 }
 
 /**
@@ -233,8 +244,7 @@ function stepPetBySeconds(save, pet, deltaSec, currentTimeMs, rng) {
 
     if (newStage === 'adult' && !pet.branch.locked) {
       const chosen = resolveBranchDecision(pet.branch, rng);
-      pet.branch.current = chosen;
-      pet.branch.locked = true;
+      lockBranch(pet, chosen, rng);
       appendLog(save, `「${pet.name}」進化分支確定為【${BRANCH_META[chosen].name}】！`, currentTimeMs);
     }
   }
@@ -417,8 +427,7 @@ export function feedPet(save, petId, foodId, nowMs = Date.now()) {
     const total = getTotalTeenBranchFeeds(pet);
     if (total >= TEEN_LOCK_FEED_COUNT) {
       const decided = resolveBranchDecision(pet.branch, Math.random);
-      pet.branch.current = decided;
-      pet.branch.locked = true;
+      lockBranch(pet, decided, Math.random);
       lockMessage = `（青年分支已滿 ${TEEN_LOCK_FEED_COUNT} 次，鎖定為【${BRANCH_META[decided].name}】！）`;
     } else {
       pet.branch.current = resolveBranchDecision(pet.branch, () => 0);

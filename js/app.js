@@ -722,7 +722,7 @@ class SiumingotchiApp {
     const totalTeenFeeds = getTotalTeenBranchFeeds(pet);
     let branchHint = '';
     if (pet.stage === 'baby' || pet.stage === 'child') {
-      branchHint = '小朋友唔計分支；升到青年期後餵「蛋／茶／麵包／通粉」滿 5 次即鎖定多數分支！';
+      branchHint = '小朋友唔計分支；升到青年期後餵「蛋／茶／麵包／通粉／彩虹糖」滿 5 次即鎖定多數分支！';
     } else if (pet.branch.locked && pet.branch.current) {
       branchHint = `已鎖定分支：<strong>${escapeHtml(BRANCH_META[pet.branch.current].name)}</strong>（${escapeHtml(BRANCH_META[pet.branch.current].adultDesc)}）`;
     } else {
