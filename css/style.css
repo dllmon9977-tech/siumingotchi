@@ -916,6 +916,10 @@ button {
 .stat-fill--happy { background: #ee8ba8; }
 .stat-fill--clean { background: #77c0ea; }
 .stat-fill--energy { background: #89c98d; }
+.stat-fill--iq { background: #9b8cf2; }
+.activity-box { padding:10px; border-radius:var(--radius-sm); background:#f3f0ff; border:1.5px solid #cfc4f5; margin-bottom:12px; }
+.activity-row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.activity-info { font-size:0.8rem; color:var(--ink-muted); margin-top:4px; }
 
 /* Care actions */
 .care-actions {
