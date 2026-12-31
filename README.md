@@ -1,4 +1,4 @@
-# 小明冇錢買Siumingotchi
+# Siumingotchi
 
 原創港式茶餐廳風格 2D 虛擬寵物小遊戲，純靜態前端製作，直接託管於 GitHub Pages（無後端、無資料庫、無需 API key）。
 
