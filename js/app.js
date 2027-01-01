@@ -11,14 +11,14 @@ import {
   WORK_CONFIG,
   ACTIVITY_CONFIG,
   WEATHER_CONFIG,
-} from './config.js';
+} from './config.js?v=20270101w2';
 import {
   decodeSaveCode,
   encodeSaveCode,
   loadSaveFromStorage,
   migrateSave,
   writeSaveToStorage,
-} from './save.js';
+} from './save.js?v=20270101w2';
 import {
   bathPet,
   buyShopItem,
@@ -43,14 +43,15 @@ import {
   simulateTo,
   toggleEquipShopItem,
   toggleSleepAll,
-} from './simulation.js';
-import { loadSpriteManifest, renderEggPlaceholderHtml } from './sprites.js';
-import { RoomController } from './room.js';
+} from './simulation.js?v=20270101w2';
+import { loadSpriteManifest, renderEggPlaceholderHtml } from './sprites.js?v=20270101w2';
+import { RoomController } from './room.js?v=20270101w2';
 import {
   fetchHongKongWeather,
   isWeatherRecordStale,
   msUntilNextHourlyWeatherRefresh,
-} from './weather.js';
+  shouldForceWeatherRefresh,
+} from './weather.js?v=20270101w2';
 
 function escapeHtml(str) {
   return String(str)
@@ -90,6 +91,7 @@ class SiumingotchiApp {
     this.weatherRefreshPromise = null;
     this.weatherHourlyTimer = null;
     this.lastWeatherFetchAt = 0;
+    this.lastWeatherCheckAt = 0;
     this.rawCorrupt = null;
     this.previewItemId = null;
     this.toastTimer = null;
@@ -183,11 +185,16 @@ class SiumingotchiApp {
     // Fetch HKO weather asynchronously (never blocks boot). Timers are
     // suspended while iOS backgrounds the page, so foreground return
     // (visibilitychange/focus/pageshow/online) also force-refreshes.
+    this.lastWeatherCheckAt = Date.now();
     this.refreshWeather(true);
     this.scheduleHourlyWeatherRefresh();
+    // Every 60 seconds, check the record hour ourselves. Do not rely on a
+    // 5-minute timer or foreground events: iOS suspends timers in the
+    // background and focus/visibility events do not always fire on return,
+    // which left the plaque showing 13:00 at 14:03.
     window.setInterval(
-      () => this.refreshWeather(true),
-      WEATHER_CONFIG.refreshIntervalMs
+      () => this.checkWeatherFreshness(),
+      WEATHER_CONFIG.checkIntervalMs ?? 60000
     );
 
     // 1-second simulation & countdown tick
@@ -196,6 +203,19 @@ class SiumingotchiApp {
     window.setInterval(() => this.persist(), 15000);
     // Smooth room roam loop
     this.startMotionLoop();
+  }
+
+  // Called every 60s (and opportunistically from the 1s tick, gated to
+  // once a minute). Force-fetch only when the plaque is stale: no weather,
+  // fallback, or a previous hour's record past HH:02. A current-hour
+  // record is left alone, so this does not refetch every minute all hour.
+  checkWeatherFreshness(nowMs = Date.now()) {
+    if (nowMs - this.lastWeatherCheckAt < 55000) return null;
+    this.lastWeatherCheckAt = nowMs;
+    if (shouldForceWeatherRefresh(this.weather, nowMs)) {
+      return this.refreshWeather(true);
+    }
+    return null;
   }
 
   scheduleHourlyWeatherRefresh() {
@@ -283,6 +303,7 @@ class SiumingotchiApp {
   }
 
   onSecondTick() {
+    this.checkWeatherFreshness();
     if (!this.save || this.save.pets.length === 0) return;
     const prevSnapshot = this.save.pets.map((p) => `${p.stage}|${p.isSleeping}|${p.health.isSick}|${p.health.hasRunAway}|${p.poop.count}`).join(';');
     simulateTo(this.save, Date.now());

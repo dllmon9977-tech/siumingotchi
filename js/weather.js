@@ -1,4 +1,4 @@
-import { STORAGE_KEYS, WEATHER_CONFIG } from './config.js';
+import { STORAGE_KEYS, WEATHER_CONFIG } from './config.js?v=20270101w2';
 
 // HKO rhrread icon code classification
 // 50-54: sunny / bright intervals
@@ -114,6 +114,14 @@ export function isWeatherRecordStale(weather, nowMs = Date.now()) {
   return hkParts(recordMs).hourBucket < now.hourBucket;
 }
 
+// Decision used by the app's 60-second check: force-fetch when there is no
+// weather yet, it is a fallback, or it still shows a previous hour's record
+// after this hour's record should be out (past HH:02 HK). A current-hour
+// record returns false, so the minute check does not refetch needlessly.
+export function shouldForceWeatherRefresh(weather, nowMs = Date.now()) {
+  return isWeatherRecordStale(weather, nowMs);
+}
+
 // Milliseconds until the next HH:02:05 HK time, when the new hourly HKO
 // record should be available. Used to schedule a proactive refetch;
 // background timers may be suspended on iOS, so callers must also
@@ -154,43 +162,72 @@ export async function fetchHongKongWeather({
   storage = globalThis.localStorage,
   nowMs = Date.now(),
   force = false,
+  retryAttempts = WEATHER_CONFIG.retryAttempts ?? 3,
+  retryDelayMs = WEATHER_CONFIG.retryDelayMs ?? 1500,
+  sleepFn = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 } = {}) {
   const cached = readWeatherCache(storage, nowMs);
   if (cached && !cached.stale && !force && !cached.isFallback) {
     return cached;
   }
 
-  try {
-    if (typeof fetchFn !== 'function') {
-      throw new Error('fetch 不可用');
-    }
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), 7000) : null;
-    // Cache-bust + no-store: iOS Safari may otherwise serve a cached
-    // response and the plaque stays stuck on the previous hour.
-    const separator = WEATHER_CONFIG.endpoint.includes('?') ? '&' : '?';
-    const res = await fetchFn(`${WEATHER_CONFIG.endpoint}${separator}_=${nowMs}`, {
-      method: 'GET',
-      cache: 'no-store',
-      signal: controller ? controller.signal : undefined,
-    });
-    if (timer) clearTimeout(timer);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = await res.json();
-    const parsed = parseHkoRhrread(json, nowMs);
+  const attempts = Math.max(1, Math.floor(retryAttempts) || 1);
+  let lastParsed = null;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      storage.setItem(STORAGE_KEYS.WEATHER_CACHE, JSON.stringify(parsed));
+      if (typeof fetchFn !== 'function') {
+        throw new Error('fetch 不可用');
+      }
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 7000) : null;
+      let res;
+      try {
+        // Cache-bust every attempt + no-store: iOS Safari may otherwise
+        // serve a cached response and the plaque stays on the previous hour.
+        const separator = WEATHER_CONFIG.endpoint.includes('?') ? '&' : '?';
+        res = await fetchFn(
+          `${WEATHER_CONFIG.endpoint}${separator}_=${Date.now()}-${attempt}`,
+          {
+            method: 'GET',
+            cache: 'no-store',
+            signal: controller ? controller.signal : undefined,
+          }
+        );
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const parsed = parseHkoRhrread(json, Date.now());
+      lastParsed = parsed;
+      // A successful response that still carries last hour's record (HKO
+      // lag or an intermediary cache) is retried, not accepted silently.
+      if (attempt < attempts && isWeatherRecordStale(parsed, nowMs)) {
+        await sleepFn(retryDelayMs * attempt);
+        continue;
+      }
+      try {
+        storage.setItem(STORAGE_KEYS.WEATHER_CACHE, JSON.stringify(parsed));
+      } catch {
+        // ignore storage quota errors
+      }
+      return parsed;
     } catch {
-      // ignore storage quota errors
+      if (attempt < attempts) {
+        await sleepFn(retryDelayMs * attempt);
+        continue;
+      }
+      // All retries failed: stale cache if present, else local fallback.
+      // Either way shouldForceWeatherRefresh() stays true, so the app's
+      // 60-second check will force another fetch within a minute.
+      if (lastParsed) return lastParsed;
+      if (cached && cached.temp !== null) {
+        return { ...cached, isFallback: true };
+      }
+      return createFallbackWeather(nowMs);
     }
-    return parsed;
-  } catch {
-    // Graceful fallback: stale cache if present, otherwise local HK time sky fallback
-    if (cached && cached.temp !== null) {
-      return { ...cached, isFallback: true };
-    }
-    return createFallbackWeather(nowMs);
   }
+  return lastParsed || createFallbackWeather(nowMs);
 }
 
 export const SKY_LABELS = Object.freeze({

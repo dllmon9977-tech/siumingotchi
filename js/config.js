@@ -337,6 +337,12 @@ export const WEATHER_CONFIG = Object.freeze({
   // HKO temperature is an hourly record: keep the cache short and always
   // refetch once the clock passes HH:02, when the new hour's record lands.
   cacheTtlMs: 2 * MINUTE_MS,
-  refreshIntervalMs: 5 * MINUTE_MS,
+  // Check every minute whether the plaque still shows last hour's record;
+  // if so, force-fetch immediately instead of waiting for a 5-minute timer
+  // or a foreground event (both unreliable on iOS Safari).
+  checkIntervalMs: 1 * MINUTE_MS,
+  refreshIntervalMs: 1 * MINUTE_MS,
   hourlyRefreshMinute: 2,
+  retryAttempts: 3,
+  retryDelayMs: 1500,
 });
