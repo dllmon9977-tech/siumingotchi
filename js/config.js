@@ -334,5 +334,9 @@ export const SHOP_ITEM_MAP = Object.freeze(
 export const WEATHER_CONFIG = Object.freeze({
   endpoint: 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=tc',
   targetStation: '黃大仙',
-  cacheTtlMs: 10 * MINUTE_MS,
+  // HKO temperature is an hourly record: keep the cache short and always
+  // refetch once the clock passes HH:02, when the new hour's record lands.
+  cacheTtlMs: 2 * MINUTE_MS,
+  refreshIntervalMs: 5 * MINUTE_MS,
+  hourlyRefreshMinute: 2,
 });

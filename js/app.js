@@ -10,6 +10,7 @@ import {
   TEEN_LOCK_FEED_COUNT,
   WORK_CONFIG,
   ACTIVITY_CONFIG,
+  WEATHER_CONFIG,
 } from './config.js';
 import {
   decodeSaveCode,
@@ -45,7 +46,11 @@ import {
 } from './simulation.js';
 import { loadSpriteManifest, renderEggPlaceholderHtml } from './sprites.js';
 import { RoomController } from './room.js';
-import { fetchHongKongWeather } from './weather.js';
+import {
+  fetchHongKongWeather,
+  isWeatherRecordStale,
+  msUntilNextHourlyWeatherRefresh,
+} from './weather.js';
 
 function escapeHtml(str) {
   return String(str)
@@ -82,6 +87,9 @@ class SiumingotchiApp {
   constructor() {
     this.save = null;
     this.weather = null;
+    this.weatherRefreshPromise = null;
+    this.weatherHourlyTimer = null;
+    this.lastWeatherFetchAt = 0;
     this.rawCorrupt = null;
     this.previewItemId = null;
     this.toastTimer = null;
@@ -172,9 +180,15 @@ class SiumingotchiApp {
       this.renderAll();
     }
 
-    // Fetch HKO weather asynchronously (never blocks boot)
-    this.refreshWeather();
-    window.setInterval(() => this.refreshWeather(), 10 * 60 * 1000);
+    // Fetch HKO weather asynchronously (never blocks boot). Timers are
+    // suspended while iOS backgrounds the page, so foreground return
+    // (visibilitychange/focus/pageshow/online) also force-refreshes.
+    this.refreshWeather(true);
+    this.scheduleHourlyWeatherRefresh();
+    window.setInterval(
+      () => this.refreshWeather(true),
+      WEATHER_CONFIG.refreshIntervalMs
+    );
 
     // 1-second simulation & countdown tick
     window.setInterval(() => this.onSecondTick(), 1000);
@@ -184,11 +198,39 @@ class SiumingotchiApp {
     this.startMotionLoop();
   }
 
-  async refreshWeather() {
-    this.weather = await fetchHongKongWeather();
-    this.room.render(this.save || { pets: [] }, this.weather, {
-      previewItemId: this.previewItemId,
-    });
+  scheduleHourlyWeatherRefresh() {
+    if (this.weatherHourlyTimer) window.clearTimeout(this.weatherHourlyTimer);
+    this.weatherHourlyTimer = window.setTimeout(() => {
+      this.refreshWeather(true);
+      this.scheduleHourlyWeatherRefresh();
+    }, msUntilNextHourlyWeatherRefresh());
+  }
+
+  async refreshWeather(force = false) {
+    // Coalesce simultaneous triggers (visible + focus + pageshow).
+    if (this.weatherRefreshPromise) return this.weatherRefreshPromise;
+    // Throttle repeated force-refreshes, unless the plaque is still
+    // showing a previous hour's record after HH:02.
+    if (
+      force &&
+      Date.now() - this.lastWeatherFetchAt < 15000 &&
+      !isWeatherRecordStale(this.weather)
+    ) {
+      return null;
+    }
+    this.lastWeatherFetchAt = Date.now();
+    this.weatherRefreshPromise = (async () => {
+      try {
+        this.weather = await fetchHongKongWeather({ force });
+        this.room.render(this.save || { pets: [] }, this.weather, {
+          previewItemId: this.previewItemId,
+        });
+        return this.weather;
+      } finally {
+        this.weatherRefreshPromise = null;
+      }
+    })();
+    return this.weatherRefreshPromise;
   }
 
   persist() {
@@ -207,11 +249,23 @@ class SiumingotchiApp {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
         flush();
-      } else if (this.save && !this.rawCorrupt) {
-        simulateTo(this.save, Date.now());
-        this.renderAll();
+      } else {
+        if (this.save && !this.rawCorrupt) {
+          simulateTo(this.save, Date.now());
+          this.renderAll();
+        }
+        // Back in foreground: background timers were suspended, so the
+        // weather may be an hour old. Force a refetch + reschedule.
+        this.refreshWeather(true);
+        this.scheduleHourlyWeatherRefresh();
       }
     });
+    window.addEventListener('focus', () => this.refreshWeather(true));
+    window.addEventListener('pageshow', () => {
+      this.refreshWeather(true);
+      this.scheduleHourlyWeatherRefresh();
+    });
+    window.addEventListener('online', () => this.refreshWeather(true));
     window.addEventListener('pagehide', flush);
     window.addEventListener('beforeunload', flush);
   }

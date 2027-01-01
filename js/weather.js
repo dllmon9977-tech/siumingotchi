@@ -90,6 +90,43 @@ export function createFallbackWeather(nowMs = Date.now()) {
   };
 }
 
+
+// Hong Kong is UTC+8 year-round (no DST), so HK wall-clock fields can be
+// read by shifting the timestamp and using UTC getters.
+function hkParts(nowMs) {
+  const d = new Date(nowMs + 8 * 60 * 60 * 1000);
+  return {
+    hourBucket: Math.floor((nowMs + 8 * 60 * 60 * 1000) / 3600000),
+    minute: d.getUTCMinutes(),
+    second: d.getUTCSeconds(),
+    ms: d.getUTCMilliseconds(),
+  };
+}
+
+// True when `weather` still shows a previous hour's HKO record even though
+// this hour's record should already be out (clock is past HH:02 HK time).
+export function isWeatherRecordStale(weather, nowMs = Date.now()) {
+  if (!weather || weather.isFallback || !weather.updateTime) return true;
+  const recordMs = Date.parse(weather.updateTime);
+  if (!Number.isFinite(recordMs)) return true;
+  const now = hkParts(nowMs);
+  if (now.minute < WEATHER_CONFIG.hourlyRefreshMinute) return false;
+  return hkParts(recordMs).hourBucket < now.hourBucket;
+}
+
+// Milliseconds until the next HH:02:05 HK time, when the new hourly HKO
+// record should be available. Used to schedule a proactive refetch;
+// background timers may be suspended on iOS, so callers must also
+// reschedule + force-refresh when the page returns to the foreground.
+export function msUntilNextHourlyWeatherRefresh(nowMs = Date.now()) {
+  const now = hkParts(nowMs);
+  const targetMinute = WEATHER_CONFIG.hourlyRefreshMinute;
+  let diffMs =
+    (targetMinute - now.minute) * 60000 - now.second * 1000 - now.ms + 5000;
+  if (diffMs <= 0) diffMs += 3600000;
+  return diffMs;
+}
+
 export function readWeatherCache(storage = globalThis.localStorage, nowMs = Date.now()) {
   try {
     const raw = storage.getItem(STORAGE_KEYS.WEATHER_CACHE);
@@ -99,7 +136,11 @@ export function readWeatherCache(storage = globalThis.localStorage, nowMs = Date
       return null;
     }
     const age = nowMs - cached.fetchedAt;
-    if (age >= 0 && age < WEATHER_CONFIG.cacheTtlMs) {
+    if (
+      age >= 0 &&
+      age < WEATHER_CONFIG.cacheTtlMs &&
+      !isWeatherRecordStale(cached, nowMs)
+    ) {
       return cached;
     }
     return { ...cached, stale: true };
@@ -125,8 +166,12 @@ export async function fetchHongKongWeather({
     }
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), 7000) : null;
-    const res = await fetchFn(WEATHER_CONFIG.endpoint, {
+    // Cache-bust + no-store: iOS Safari may otherwise serve a cached
+    // response and the plaque stays stuck on the previous hour.
+    const separator = WEATHER_CONFIG.endpoint.includes('?') ? '&' : '?';
+    const res = await fetchFn(`${WEATHER_CONFIG.endpoint}${separator}_=${nowMs}`, {
       method: 'GET',
+      cache: 'no-store',
       signal: controller ? controller.signal : undefined,
     });
     if (timer) clearTimeout(timer);
