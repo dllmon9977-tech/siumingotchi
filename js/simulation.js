@@ -168,14 +168,24 @@ export function getTotalTeenBranchFeeds(pet) {
   return BRANCH_IDS.reduce((sum, id) => sum + (c[id] || 0), 0);
 }
 
-// Lock branch; rainbow also rolls its adult colour ONCE and stores it in the save.
-export function lockBranch(pet, chosen, rng = Math.random) {
+// Lock branch only. Rainbow colour is NOT rolled here: teen stays the
+// rainbow form and the colour is revealed when the pet becomes adult.
+export function lockBranch(pet, chosen) {
   pet.branch.current = chosen;
   pet.branch.locked = true;
-  if (chosen === 'rainbow' && !RAINBOW_COLORS.includes(pet.branch.rainbowColor)) {
+  if (chosen === 'rainbow' && pet.stage !== 'adult') {
+    pet.branch.rainbowColor = null;
+  }
+  return null;
+}
+
+// Roll the rainbow adult colour ONCE, at adult stage, and store it.
+export function ensureRainbowColor(pet, rng = Math.random) {
+  if (pet.stage !== 'adult' || pet.branch?.current !== 'rainbow') return null;
+  if (!RAINBOW_COLORS.includes(pet.branch.rainbowColor)) {
     pet.branch.rainbowColor = RAINBOW_COLORS[Math.floor(rng() * RAINBOW_COLORS.length) % RAINBOW_COLORS.length];
   }
-  return pet.branch.rainbowColor || null;
+  return pet.branch.rainbowColor;
 }
 
 /**
@@ -355,8 +365,12 @@ function stepPetBySeconds(save, pet, deltaSec, currentTimeMs, rng) {
 
     if (newStage === 'adult' && !pet.branch.locked) {
       const chosen = resolveBranchDecision(pet.branch, rng);
-      lockBranch(pet, chosen, rng);
+      lockBranch(pet, chosen);
       appendLog(save, `「${pet.name}」進化分支確定為【${BRANCH_META[chosen].name}】！`, currentTimeMs);
+    }
+    if (newStage === 'adult') {
+      // Adult reveal: roll rainbow colour now (locked earlier or just now).
+      ensureRainbowColor(pet, rng);
     }
   }
 
@@ -470,6 +484,10 @@ function stepPetBySeconds(save, pet, deltaSec, currentTimeMs, rng) {
  * all resolve in chronological order with exact timer remainders.
  */
 export function simulateTo(save, nowMs = Date.now(), rng = Math.random) {
+  // Old adult rainbow saves without a colour: roll it once on load.
+  if (save && Array.isArray(save.pets)) {
+    for (const pet of save.pets) ensureRainbowColor(pet, rng);
+  }
   if (!save || !Array.isArray(save.pets) || save.pets.length === 0) {
     if (save) save.lastTickAt = nowMs;
     return save;
@@ -550,7 +568,7 @@ export function feedPet(save, petId, foodId, nowMs = Date.now()) {
     const total = getTotalTeenBranchFeeds(pet);
     if (total >= TEEN_LOCK_FEED_COUNT) {
       const decided = resolveBranchDecision(pet.branch, Math.random);
-      lockBranch(pet, decided, Math.random);
+      lockBranch(pet, decided);
       lockMessage = `（青年分支已滿 ${TEEN_LOCK_FEED_COUNT} 次，鎖定為【${BRANCH_META[decided].name}】！）`;
     } else {
       pet.branch.current = resolveBranchDecision(pet.branch, () => 0);

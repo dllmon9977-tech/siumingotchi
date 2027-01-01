@@ -89,7 +89,7 @@ export const BRANCH_META = Object.freeze({
     accent: '#b388eb',
     tint: '#f3eaff',
     childDesc: '彩虹 mochi（小朋友）',
-    teenDesc: '彩虹 mochi（青年）',
+    teenDesc: '彩虹青年（成人先開估顏色）',
     adultDesc: 'Q版天線寶寶（紫／綠／黃／紅隨機一色）',
   },
 });

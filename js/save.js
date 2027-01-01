@@ -369,8 +369,12 @@ export function migratePet(rawPet, index = 0, nowMs = Date.now()) {
     locked: Boolean(rawBranch.locked ?? (legacyBranchStr !== null)),
     counts,
     history,
-    // Old saves have no rainbowColor -> null (rolled once when rainbow locks)
-    rainbowColor: RAINBOW_COLORS.includes(rawBranch.rainbowColor) ? rawBranch.rainbowColor : null,
+    // Rainbow colour is revealed at adult stage only. Clear any colour
+    // rolled early by older versions while still baby/child/teen; keep an
+    // adult's revealed colour. Old saves without the field stay null.
+    rainbowColor: merged.stage === 'adult' && RAINBOW_COLORS.includes(rawBranch.rainbowColor)
+      ? rawBranch.rainbowColor
+      : null,
   };
 
   const rawActivities = isPlainObject(src.activities) ? src.activities : {};

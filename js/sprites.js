@@ -74,7 +74,16 @@ export function getPetSpriteInfo(pet) {
       shape = 'round';
     }
   } else if (pet.stage === 'teen') {
-    if (branch && BRANCH_META[branch]) {
+    if (branch === 'rainbow') {
+      // Rainbow teen is always the rainbow form; the antenna-baby colour
+      // is only revealed (and rolled) at adult stage.
+      filename = 'teen_rainbow.png';
+      label = '青年・彩虹';
+      desc = '彩虹青年（成人先開估顏色）';
+      bg = BRANCH_META.rainbow.tint;
+      border = BRANCH_META.rainbow.accent;
+      shape = 'round';
+    } else if (branch && BRANCH_META[branch]) {
       filename = `teen_${branch}.png`;
       label = `青年・${BRANCH_META[branch].shortName}`;
       desc = BRANCH_META[branch].teenDesc;
