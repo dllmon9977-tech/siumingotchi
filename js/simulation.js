@@ -219,10 +219,18 @@ export function resolveBranchDecision(branchObj, rng = Math.random) {
 }
 
 export function getDisplayedBranch(pet) {
-  // Teen feeding only counts toward the branch; the pet keeps its generic
-  // teen form until 5 branch feeds lock the branch. Only a locked branch
-  // changes the displayed form (teen branch form, then adult form).
+  // Teen form follows the leading branch food: whichever branch is ahead
+  // is the teen form shown (e.g. rainbow candy leading = rainbow teen).
+  // 5 branch feeds lock the branch, after which the form no longer changes
+  // with feeding; the rainbow colour is still only revealed as an adult.
   if (pet.branch?.locked && pet.branch.current) {
+    return pet.branch.current;
+  }
+  if (pet.stage === 'teen' && getTotalTeenBranchFeeds(pet) > 0) {
+    // Leading branch; ties follow the most recently fed tied branch.
+    return resolveBranchDecision(pet.branch, () => 0);
+  }
+  if (pet.stage === 'adult' && pet.branch?.current) {
     return pet.branch.current;
   }
   return null;
