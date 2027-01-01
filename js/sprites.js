@@ -1,20 +1,36 @@
-import { BRANCH_META, GENDER_LABELS, RAINBOW_COLORS, RAINBOW_COLOR_LABELS, SHOP_ITEM_MAP, STAGE_LABELS } from './config.js';
-import { getDisplayedBranch } from './simulation.js';
+import { BRANCH_META, GENDER_LABELS, RAINBOW_COLORS, RAINBOW_COLOR_LABELS, SHOP_ITEM_MAP, STAGE_LABELS } from './config.js?v=20270101s1';
+import { getDisplayedBranch } from './simulation.js?v=20270101s1';
 
-let manifestCache = { ready: [] };
+const KNOWN_READY_SPRITES = [
+  'egg_girl.png','egg_boy.png','baby_girl.png','baby_boy.png',
+  'child_girl.png','child_boy.png','child_egg.png','child_tea.png',
+  'child_bread.png','child_macaroni.png','child_rainbow.png',
+  'teen_girl.png','teen_boy.png','teen_egg.png','teen_tea.png',
+  'teen_bread.png','teen_macaroni.png','teen_rainbow.png',
+  'adult_egg.png','adult_tea.png','adult_bread.png','adult_macaroni.png',
+  'adult_rainbow_purple.png','adult_rainbow_green.png',
+  'adult_rainbow_yellow.png','adult_rainbow_red.png',
+];
+const SPRITE_VERSION = '20270101s1';
+// Default to known sprites so a failed/stale manifest never blanks the pet;
+// the <img> onerror fallback below is the real existence check.
+let manifestCache = { ready: [...KNOWN_READY_SPRITES] };
 
 export async function loadSpriteManifest(fetchFn = globalThis.fetch) {
   try {
-    const res = await fetchFn('./assets/sprites/manifest.json', { cache: 'no-cache' });
+    const res = await fetchFn(`./assets/sprites/manifest.json?v=${SPRITE_VERSION}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (data && Array.isArray(data.ready)) {
+      // Union with known sprites: an old cached manifest missing newer
+      // sprites (e.g. teen_rainbow.png) must not hide them.
       manifestCache = {
-        ready: data.ready.filter((name) => typeof name === 'string'),
+        ready: [...new Set([...KNOWN_READY_SPRITES, ...data.ready.filter((name) => typeof name === 'string')])],
       };
     }
   } catch {
-    manifestCache = { ready: [] };
+    // Keep known sprites; img onerror handles genuinely missing files.
+    manifestCache = { ready: [...KNOWN_READY_SPRITES] };
   }
   return manifestCache;
 }
@@ -34,7 +50,7 @@ export function getEggSpriteInfo(gender) {
   const filename = `egg_${g}.png`;
   return {
     filename,
-    path: `./assets/sprites/${filename}`,
+    path: `./assets/sprites/${filename}?v=${SPRITE_VERSION}`,
     ready: manifestCache.ready.includes(filename),
     label: `蛋・${GENDER_LABELS[g]}`,
     desc: g === 'girl' ? '淺粉紅圓蛋' : '淺藍圓蛋',
@@ -120,7 +136,7 @@ export function getPetSpriteInfo(pet) {
 
   return {
     filename,
-    path: `./assets/sprites/${filename}`,
+    path: `./assets/sprites/${filename}?v=${SPRITE_VERSION}`,
     ready: manifestCache.ready.includes(filename),
     label,
     desc,
@@ -179,20 +195,10 @@ export function renderPetSpriteHtml(pet, { previewItemId = null, compact = false
   const sickClass = pet.health?.isSick ? ' sprite-frame--sick' : '';
   const compactClass = compact ? ' sprite-frame--compact' : '';
 
-  if (info.ready) {
-    return `
-      <div class="sprite-frame sprite-frame--png${sleepingClass}${sickClass}${compactClass}" data-sprite="${escapeHtml(info.filename)}">
-        <img class="sprite-img" src="${escapeHtml(info.path)}" alt="${escapeHtml(pet.name)}（${escapeHtml(info.label)}）" draggable="false" />
-        ${accHtml}
-      </div>
-    `;
-  }
-
-  // Annotated pastel placeholder frame (strictly solid black dot eyes without white specular dot, simple mouth)
-  return `
+  const placeholderHtml = `
     <div
       class="sprite-frame sprite-frame--placeholder sprite-shape--${info.shape}${sleepingClass}${sickClass}${compactClass}"
-      style="--ph-bg:${info.bg};--ph-border:${info.border};"
+      style="--ph-bg:${info.bg};--ph-border:${info.border};display:none;"
       data-sprite="${escapeHtml(info.filename)}"
       title="${escapeHtml(info.filename)}：${escapeHtml(info.desc)}"
     >
@@ -208,19 +214,25 @@ export function renderPetSpriteHtml(pet, { previewItemId = null, compact = false
       ${accHtml}
     </div>
   `;
+  // Always attempt the real PNG; only a genuine load error shows placeholder.
+  return `
+    <div class="sprite-frame sprite-frame--png${sleepingClass}${sickClass}${compactClass}" data-sprite="${escapeHtml(info.filename)}">
+      <img class="sprite-img" src="${escapeHtml(info.path)}" alt="${escapeHtml(pet.name)}（${escapeHtml(info.label)}）" draggable="false"
+        onerror="this.style.display='none';var f=this.parentElement.nextElementSibling;if(f)f.style.display='';" />
+      ${accHtml}
+    </div>
+    ${placeholderHtml}
+  `;
 }
 
 export function renderEggPlaceholderHtml(gender) {
   const info = getEggSpriteInfo(gender);
-  if (info.ready) {
-    return `
-      <div class="egg-visual egg-visual--png">
-        <img src="${escapeHtml(info.path)}" alt="${escapeHtml(info.label)}" draggable="false" />
-      </div>
-    `;
-  }
   return `
-    <div class="egg-visual egg-visual--placeholder" style="--ph-bg:${info.bg};--ph-border:${info.border};">
+    <div class="egg-visual egg-visual--png">
+      <img src="${escapeHtml(info.path)}" alt="${escapeHtml(info.label)}" draggable="false"
+        onerror="this.parentElement.style.display='none';var f=this.parentElement.nextElementSibling;if(f)f.style.display='';" />
+    </div>
+    <div class="egg-visual egg-visual--placeholder" style="--ph-bg:${info.bg};--ph-border:${info.border};display:none;">
       <div class="egg-shell">
         <span class="egg-tag">${escapeHtml(info.label)}</span>
         <span class="egg-file">${escapeHtml(info.filename)}</span>

@@ -11,14 +11,14 @@ import {
   WORK_CONFIG,
   ACTIVITY_CONFIG,
   WEATHER_CONFIG,
-} from './config.js?v=20270101w2';
+} from './config.js?v=20270101s1';
 import {
   decodeSaveCode,
   encodeSaveCode,
   loadSaveFromStorage,
   migrateSave,
   writeSaveToStorage,
-} from './save.js?v=20270101w2';
+} from './save.js?v=20270101s1';
 import {
   bathPet,
   buyShopItem,
@@ -43,15 +43,15 @@ import {
   simulateTo,
   toggleEquipShopItem,
   toggleSleepAll,
-} from './simulation.js?v=20270101w2';
-import { loadSpriteManifest, renderEggPlaceholderHtml } from './sprites.js?v=20270101w2';
-import { RoomController } from './room.js?v=20270101w2';
+} from './simulation.js?v=20270101s1';
+import { loadSpriteManifest, renderEggPlaceholderHtml } from './sprites.js?v=20270101s1';
+import { RoomController } from './room.js?v=20270101s1';
 import {
   fetchHongKongWeather,
   isWeatherRecordStale,
   msUntilNextHourlyWeatherRefresh,
   shouldForceWeatherRefresh,
-} from './weather.js?v=20270101w2';
+} from './weather.js?v=20270101s1';
 
 function escapeHtml(str) {
   return String(str)

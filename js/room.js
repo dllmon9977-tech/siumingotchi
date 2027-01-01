@@ -1,7 +1,7 @@
-import { GENDER_LABELS } from './config.js';
-import { getSleepRemainingSeconds, isForcedSleepTime } from './simulation.js';
-import { renderPetSpriteHtml } from './sprites.js';
-import { SKY_LABELS } from './weather.js';
+import { GENDER_LABELS } from './config.js?v=20270101s1';
+import { getSleepRemainingSeconds, isForcedSleepTime } from './simulation.js?v=20270101s1';
+import { renderPetSpriteHtml } from './sprites.js?v=20270101s1';
+import { SKY_LABELS } from './weather.js?v=20270101s1';
 
 function escapeHtml(str) {
   return String(str)
