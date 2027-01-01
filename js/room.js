@@ -1,5 +1,5 @@
 import { GENDER_LABELS } from './config.js';
-import { getSleepRemainingSeconds } from './simulation.js';
+import { getSleepRemainingSeconds, isForcedSleepTime } from './simulation.js';
 import { renderPetSpriteHtml } from './sprites.js';
 import { SKY_LABELS } from './weather.js';
 
@@ -13,9 +13,18 @@ function escapeHtml(str) {
 
 export function formatMmSs(totalSec) {
   const s = Math.max(0, Math.floor(totalSec));
-  const mins = Math.floor(s / 60);
+  const hours = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
   const secs = s % 60;
+  if (hours > 0) return `${hours}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function sleepLineText(pet) {
+  const sec = getSleepRemainingSeconds(pet);
+  return isForcedSleepTime(Date.now())
+    ? `${pet.name}：強制瞓覺中，距離朝早 8 點起身 ${formatMmSs(sec)}（精力 ${pet.stats.energy}/100）`
+    : `${pet.name}：距離滿精力 ${formatMmSs(sec)}（${pet.stats.energy}/100）`;
 }
 
 export class RoomController {
@@ -112,11 +121,10 @@ export class RoomController {
     const sleepCountdownHtml = sleepingPets.length > 0
       ? `
         <div class="sleep-plaque" role="status" aria-live="polite">
-          <div class="sleep-plaque__title">🌙 瞓覺回復中（每 10 秒 +1 精力）</div>
+          <div class="sleep-plaque__title">${isForcedSleepTime(Date.now()) ? '🌙 強制瞓覺中（夜晚 11 點瞓、朝早 8 點起身）' : '🌙 瞓覺回復中（每 10 秒 +1 精力）'}</div>
           ${sleepingPets
             .map((p) => {
-              const sec = getSleepRemainingSeconds(p);
-              return `<div class="sleep-plaque__line" data-sleep-line="${escapeHtml(p.id)}">${escapeHtml(p.name)}：距離滿精力 ${formatMmSs(sec)}（${p.stats.energy}/100）</div>`;
+              return `<div class="sleep-plaque__line" data-sleep-line="${escapeHtml(p.id)}">${escapeHtml(sleepLineText(p))}</div>`;
             })
             .join('')}
         </div>
@@ -278,8 +286,7 @@ export class RoomController {
       if (!pet.isSleeping) continue;
       const line = this.rootEl.querySelector(`[data-sleep-line="${pet.id}"]`);
       if (line) {
-        const sec = getSleepRemainingSeconds(pet);
-        line.textContent = `${pet.name}：距離滿精力 ${formatMmSs(sec)}（${pet.stats.energy}/100）`;
+        line.textContent = sleepLineText(pet);
       }
     }
   }

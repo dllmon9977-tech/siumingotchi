@@ -32,6 +32,7 @@ import {
   getNextEvolutionInfo,
   getTotalTeenBranchFeeds,
   getWorkCooldownRemainingMs,
+  isForcedSleepTime,
   giveMedicine,
   hatchPendingEggs,
   isStageUnlockedForWorkAndShop,
@@ -716,7 +717,9 @@ class SiumingotchiApp {
       .join('');
 
     const anySleeping = this.save.pets.some((p) => p.isSleeping && !p.health.hasRunAway);
-    this.el.btnSleep.textContent = anySleeping ? '☀️ 叫醒' : '🌙 瞓覺';
+    const forcedSleep = isForcedSleepTime(Date.now());
+    this.el.btnSleep.textContent = forcedSleep ? '🌙 強制瞓覺中（8點起身）' : anySleeping ? '☀️ 叫醒' : '🌙 瞓覺';
+    this.el.btnSleep.disabled = forcedSleep;
 
     const totalPoops = this.save.pets.reduce((sum, p) => sum + (p.poop?.count || 0), 0);
     this.el.btnPoop.disabled = totalPoops === 0;

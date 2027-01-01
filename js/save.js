@@ -255,6 +255,7 @@ export function createDefaultPet({
       neglectSec: 0,
     },
     isSleeping: false,
+    forcedSleep: false,
     sleepStartedAt: null,
     poop: {
       count: 0,
@@ -318,6 +319,7 @@ export function migratePet(rawPet, index = 0, nowMs = Date.now()) {
   };
 
   merged.isSleeping = Boolean(src.isSleeping);
+  merged.forcedSleep = Boolean(src.forcedSleep) && merged.isSleeping;
   merged.sleepStartedAt = merged.isSleeping
     ? (Number.isFinite(Number(src.sleepStartedAt)) ? Number(src.sleepStartedAt) : nowMs)
     : null;

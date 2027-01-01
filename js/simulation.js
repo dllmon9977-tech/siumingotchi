@@ -16,6 +16,7 @@ import {
   WORK_CONFIG,
   ACTIVITY_CONFIG,
   IQ_CONFIG,
+  SLEEP_SCHEDULE,
 } from './config.js';
 import { appendLog, createDefaultPet, createEmptySave } from './save.js';
 
@@ -100,6 +101,7 @@ export function hatchPendingEggs(save, rawNames, nowMs = Date.now()) {
   save.selectedPetId = save.pets[0].id;
   save.pendingHatch = null;
   save.lastTickAt = nowMs;
+  enforceForcedSleep(save, nowMs, { log: false });
 
   if (save.pets.length === 2) {
     const [a, b] = save.pets;
@@ -207,13 +209,13 @@ export function resolveBranchDecision(branchObj, rng = Math.random) {
 }
 
 export function getDisplayedBranch(pet) {
+  // Teen feeding only counts toward the branch; the pet keeps its generic
+  // teen form until 5 branch feeds lock the branch. Only a locked branch
+  // changes the displayed form (teen branch form, then adult form).
   if (pet.branch?.locked && pet.branch.current) {
     return pet.branch.current;
   }
-  if (pet.stage === 'teen' && getTotalTeenBranchFeeds(pet) > 0) {
-    return resolveBranchDecision(pet.branch, () => 0);
-  }
-  return pet.branch?.current || null;
+  return null;
 }
 
 export function getAvailableFoodsForPet(pet) {
@@ -260,8 +262,88 @@ export function doActivity(save, petId, activityId, nowMs = Date.now()) {
   return { ok: true, activity: cfg, iq: pet.stats.iq };
 }
 
-export function getSleepRemainingSeconds(pet) {
+
+// --- Forced sleep schedule (Asia/Hong_Kong 23:00-08:00) ---
+const hkFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: SLEEP_SCHEDULE.timeZone,
+  year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit',
+  hourCycle: 'h23',
+});
+
+export function getHongKongParts(ms) {
+  const parts = {};
+  for (const part of hkFormatter.formatToParts(new Date(ms))) {
+    if (part.type !== 'literal') parts[part.type] = Number(part.value);
+  }
+  if (parts.hour === 24) parts.hour = 0;
+  return parts;
+}
+
+export function isForcedSleepTime(ms = Date.now()) {
+  const { hour } = getHongKongParts(ms);
+  return hour >= SLEEP_SCHEDULE.forcedSleepHour || hour < SLEEP_SCHEDULE.forcedWakeHour;
+}
+
+// Next 08:00 HKT strictly after ms (08:00 HKT = 00:00 UTC, HKT is UTC+8 year-round).
+export function getNextForcedWakeMs(ms = Date.now()) {
+  const { year, month, day } = getHongKongParts(ms);
+  let wakeMs = Date.UTC(year, month - 1, day, SLEEP_SCHEDULE.forcedWakeHour - 8, 0, 0);
+  if (wakeMs <= ms) wakeMs += 24 * 3600 * 1000;
+  return wakeMs;
+}
+
+// Next 23:00 or 08:00 HKT boundary strictly after ms.
+export function getNextSleepBoundaryMs(ms = Date.now()) {
+  const { year, month, day } = getHongKongParts(ms);
+  const candidates = [];
+  for (const addDays of [0, 1]) {
+    candidates.push(Date.UTC(year, month - 1, day + addDays, SLEEP_SCHEDULE.forcedWakeHour - 8, 0, 0));
+    candidates.push(Date.UTC(year, month - 1, day + addDays, SLEEP_SCHEDULE.forcedSleepHour - 8, 0, 0));
+  }
+  return Math.min(...candidates.filter((t) => t > ms));
+}
+
+export function getForcedSleepRemainingSeconds(ms = Date.now()) {
+  if (!isForcedSleepTime(ms)) return 0;
+  return Math.max(0, Math.ceil((getNextForcedWakeMs(ms) - ms) / 1000));
+}
+
+/**
+ * Applies the forced schedule at instant ms:
+ * 23:00-08:00 HKT every active pet sleeps in bed; at/after 08:00 a pet
+ * still asleep from the forced period wakes. Manual daytime naps that
+ * started before 23:00 and never filled energy also end at 08:00.
+ * Returns true if any pet changed state.
+ */
+export function enforceForcedSleep(save, ms = Date.now(), { log = true } = {}) {
+  if (!save || !Array.isArray(save.pets)) return false;
+  const forced = isForcedSleepTime(ms);
+  let changed = false;
+  for (const pet of save.pets) {
+    if (pet.health?.hasRunAway) continue;
+    if (forced && !pet.isSleeping) {
+      pet.isSleeping = true;
+      pet.sleepStartedAt = ms;
+      pet.decayTimers.energySec = 0;
+      changed = true;
+      if (log) appendLog(save, `夜晚 11 點喇，「${pet.name}」強制上床瞓覺，朝早 8 點先起身。`, ms);
+    } else if (!forced && pet.isSleeping && pet.forcedSleep) {
+      pet.isSleeping = false;
+      pet.sleepStartedAt = null;
+      pet.decayTimers.energySec = 0;
+      changed = true;
+      if (log) appendLog(save, `朝早 8 點喇，「${pet.name}」強制起身！`, ms);
+    }
+    pet.forcedSleep = forced && pet.isSleeping;
+  }
+  return changed;
+}
+
+export function getSleepRemainingSeconds(pet, nowMs = Date.now()) {
   if (!pet.isSleeping) return 0;
+  const forcedRemaining = getForcedSleepRemainingSeconds(nowMs);
+  if (forcedRemaining > 0) return forcedRemaining;
   if (pet.stats.energy >= 100) return 0;
   const missingPoints = 100 - pet.stats.energy;
   const elapsedInCurrentTick = pet.decayTimers?.energySec || 0;
@@ -322,10 +404,13 @@ function stepPetBySeconds(save, pet, deltaSec, currentTimeMs, rng) {
     }
     if (pet.stats.energy >= 100) {
       pet.stats.energy = 100;
-      pet.isSleeping = false;
-      pet.sleepStartedAt = null;
-      pet.decayTimers.energySec = 0;
-      appendLog(save, `「${pet.name}」瞓飽覺自動醒咗（精力 100）！`, currentTimeMs);
+      if (!isForcedSleepTime(currentTimeMs)) {
+        pet.isSleeping = false;
+        pet.forcedSleep = false;
+        pet.sleepStartedAt = null;
+        pet.decayTimers.energySec = 0;
+        appendLog(save, `「${pet.name}」瞓飽覺自動醒咗（精力 100）！`, currentTimeMs);
+      }
     }
   } else {
     pet.decayTimers.energySec += deltaSec;
@@ -378,6 +463,7 @@ function stepPetBySeconds(save, pet, deltaSec, currentTimeMs, rng) {
       pet.health.hasRunAway = true;
       pet.health.runawayAt = currentTimeMs;
       pet.isSleeping = false;
+      pet.forcedSleep = false;
       pet.sleepStartedAt = null;
       appendLog(save, `「${pet.name}」因為長時間無人照顧離家出走咗……你可以選擇重新開始。`, currentTimeMs);
     }
@@ -403,6 +489,8 @@ export function simulateTo(save, nowMs = Date.now(), rng = Math.random) {
     for (const pet of save.pets) {
       stepPetBySeconds(save, pet, 0, nowMs, rng);
     }
+    enforceForcedSleep(save, nowMs);
+    save.lastTickAt = nowMs;
     return save;
   }
 
@@ -411,18 +499,24 @@ export function simulateTo(save, nowMs = Date.now(), rng = Math.random) {
   let remaining = cappedElapsedSec;
   let cursorMs = nowMs - cappedElapsedSec * 1000;
 
+  // Offline catch-up follows the clock: align state at the start instant,
+  // then never step over a 23:00/08:00 boundary so forced sleep/wake
+  // lands exactly on time even after days offline.
+  enforceForcedSleep(save, cursorMs, { log: false });
   while (remaining > 0) {
-    // Use 10s steps (or 1s when any pet is close to waking/evolving) for exact auto-wake & evolution timing
     const anySleeping = save.pets.some((p) => p.isSleeping && !p.health.hasRunAway);
     const maxStep = anySleeping ? 10 : 60;
-    const step = Math.min(remaining, maxStep);
+    const boundaryStep = Math.max(0.001, (getNextSleepBoundaryMs(cursorMs) - cursorMs) / 1000);
+    const step = Math.min(remaining, maxStep, boundaryStep);
     cursorMs += step * 1000;
     for (const pet of save.pets) {
       stepPetBySeconds(save, pet, step, cursorMs, rng);
     }
+    enforceForcedSleep(save, cursorMs);
     remaining -= step;
   }
 
+  enforceForcedSleep(save, nowMs);
   save.lastTickAt = nowMs;
   return save;
 }
@@ -438,7 +532,7 @@ function getActivePet(save, petId) {
 export function feedPet(save, petId, foodId, nowMs = Date.now()) {
   const { pet, error } = getActivePet(save, petId);
   if (error) return { ok: false, error };
-  if (pet.isSleeping) return { ok: false, error: `「${pet.name}」瞓緊覺，叫醒佢先食嘢啦！` };
+  if (pet.isSleeping) return { ok: false, error: isForcedSleepTime(nowMs) ? `「${pet.name}」強制瞓覺中，朝早 8 點起身先食嘢啦！` : `「${pet.name}」瞓緊覺，叫醒佢先食嘢啦！` };
 
   const food = FOODS[foodId];
   if (!food) return { ok: false, error: '冇呢款食物' };
@@ -492,12 +586,17 @@ export function playWithPet(save, petId, nowMs = Date.now()) {
 export function toggleSleepAll(save, nowMs = Date.now()) {
   const activePets = save.pets.filter((p) => !p.health.hasRunAway);
   if (activePets.length === 0) return { ok: false, error: '目前冇寵物喺房入面' };
+  if (isForcedSleepTime(nowMs)) {
+    enforceForcedSleep(save, nowMs);
+    return { ok: false, error: '夜晚 11 點至朝早 8 點強制瞓覺，唔可以叫醒，8 點自動起身！' };
+  }
 
   const anySleeping = activePets.some((p) => p.isSleeping);
   if (anySleeping) {
     for (const p of activePets) {
       if (p.isSleeping) {
         p.isSleeping = false;
+        p.forcedSleep = false;
         p.sleepStartedAt = null;
         p.decayTimers.energySec = 0;
       }
@@ -515,6 +614,7 @@ export function toggleSleepAll(save, nowMs = Date.now()) {
   for (const p of activePets) {
     if (p.stats.energy < 100) {
       p.isSleeping = true;
+      p.forcedSleep = false;
       p.sleepStartedAt = nowMs;
       p.decayTimers.energySec = 0;
     }

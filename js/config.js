@@ -251,6 +251,13 @@ export const DECAY_INTERVALS_SEC = Object.freeze({
 
 export const MAX_POOP_COUNT = 6;
 
+// Forced sleep schedule (Hong Kong time): 23:00 sleep, 08:00 wake.
+export const SLEEP_SCHEDULE = Object.freeze({
+  timeZone: 'Asia/Hong_Kong',
+  forcedSleepHour: 23,
+  forcedWakeHour: 8,
+});
+
 export const WORK_CONFIG = Object.freeze({
   cooldownMs: 15 * MINUTE_MS, // 15 minutes
   energyCost: 20,
