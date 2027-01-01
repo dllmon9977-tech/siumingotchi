@@ -781,12 +781,11 @@ class SiumingotchiApp {
     if (!pet || !this.save || !this.el.activityBox) return;
     const unlocked = isIqUnlocked(pet.stage);
     const rows = Object.values(ACTIVITY_CONFIG).map((cfg) => {
-      const cdMs = getActivityCooldownRemainingMs(pet, cfg.id, Date.now());
-      const disabled = !unlocked || cdMs > 0 || pet.isSleeping || pet.health.isSick || pet.health.hasRunAway || (cfg.energy < 0 && pet.stats.energy < -cfg.energy);
-      const label = !unlocked ? '🔒 青年期解鎖' : cdMs > 0 ? `⏳ 冷卻中 ${formatDurationHms(cdMs).slice(3)}` : `${cfg.emoji} ${cfg.name}`;
-      return `<div class="activity-row"><span><strong>${cfg.emoji} ${cfg.name}</strong> <span class="activity-info">${cfg.desc}・冷卻 30 分鐘</span></span><button type="button" class="btn btn--primary btn--sm" data-activity="${cfg.id}" ${disabled ? 'disabled' : ''}>${label}</button></div>`;
+      const disabled = !unlocked || pet.isSleeping || pet.health.isSick || pet.health.hasRunAway || (cfg.energy < 0 && pet.stats.energy < -cfg.energy);
+      const label = !unlocked ? '🔒 青年期解鎖' : `${cfg.emoji} ${cfg.name}`;
+      return `<div class="activity-row"><span><strong>${cfg.emoji} ${cfg.name}</strong> <span class="activity-info">${cfg.desc}</span></span><button type="button" class="btn btn--primary btn--sm" data-activity="${cfg.id}" ${disabled ? 'disabled' : ''}>${label}</button></div>`;
     }).join('');
-    this.el.activityBox.innerHTML = `<strong>🧠 智商活動</strong>${unlocked ? `<span class="activity-info"> 目前智商 ${pet.stats.iq ?? 50}/100</span>` : '<span class="activity-info"> 青年期解鎖智商</span>'}${rows}`;
+    this.el.activityBox.innerHTML = `<strong>🎯 活動</strong>${unlocked ? `<span class="activity-info"> 目前智商 ${pet.stats.iq ?? 50}/100</span>` : '<span class="activity-info"> 青年期解鎖</span>'}${rows}`;
   }
 
   renderWorkBox() {

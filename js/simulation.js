@@ -231,13 +231,7 @@ export function isIqUnlocked(stage) {
   return IQ_CONFIG.unlockStages.includes(stage);
 }
 
-export function getActivityCooldownRemainingMs(pet, activityId, nowMs = Date.now()) {
-  const cfg = ACTIVITY_CONFIG[activityId];
-  if (!cfg || !pet) return 0;
-  const last = activityId === 'drama' ? pet.activities?.lastDramaAt : pet.activities?.lastSchoolAt;
-  if (!last) return 0;
-  return Math.max(0, last + cfg.cooldownMs - nowMs);
-}
+export function getActivityCooldownRemainingMs() { return 0; } // activities have no cooldown
 
 export function doActivity(save, petId, activityId, nowMs = Date.now()) {
   const { pet, error } = getActivePet(save, petId);
@@ -247,8 +241,6 @@ export function doActivity(save, petId, activityId, nowMs = Date.now()) {
   if (!isIqUnlocked(pet.stage)) return { ok: false, error: '青年期解鎖：青年／成人先可以睇短劇同返學！' };
   if (pet.isSleeping) return { ok: false, error: `「${pet.name}」瞓緊覺` };
   if (pet.health.isSick) return { ok: false, error: `「${pet.name}」病緊，休息先啦` };
-  const cdMs = getActivityCooldownRemainingMs(pet, activityId, nowMs);
-  if (cdMs > 0) return { ok: false, error: `${cfg.name}冷卻中，仲要等約 ${Math.ceil(cdMs / 60000)} 分鐘`, cooldownMs: cdMs };
   if (cfg.energy < 0 && pet.stats.energy < -cfg.energy) {
     return { ok: false, error: `精力不足（需要 ${-cfg.energy} 精力，目前 ${pet.stats.energy}）` };
   }
