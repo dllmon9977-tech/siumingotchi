@@ -1,4 +1,4 @@
-import { STORAGE_KEYS, WEATHER_CONFIG } from './config.js?v=20270101w2';
+import { STORAGE_KEYS, WEATHER_CONFIG } from './config.js?v=20270102n1';
 
 // HKO rhrread icon code classification
 // 50-54: sunny / bright intervals

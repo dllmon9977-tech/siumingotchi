@@ -5,7 +5,7 @@ import {
   SCHEMA_VERSION,
   STAGE_ORDER,
   STORAGE_KEYS,
-} from './config.js';
+} from './config.js?v=20270102n1';
 
 const SAVE_CODE_PREFIX = 'SG1';
 
@@ -275,6 +275,7 @@ export function createDefaultPet({
       history: [],
     },
     equippedItems: [],
+    nursery: null, // { startedAt, until } while at 托兒所， else null
     activities: { lastDramaAt: null, lastSchoolAt: null },
   };
 }
@@ -383,6 +384,14 @@ export function migratePet(rawPet, index = 0, nowMs = Date.now()) {
     lastDramaAt: Number.isFinite(Number(rawActivities.lastDramaAt)) && rawActivities.lastDramaAt !== null ? Number(rawActivities.lastDramaAt) : null,
     lastSchoolAt: Number.isFinite(Number(rawActivities.lastSchoolAt)) && rawActivities.lastSchoolAt !== null ? Number(rawActivities.lastSchoolAt) : null,
   };
+
+  // Nursery: old saves have no field -> null (not at nursery), never reset.
+  const rawNursery = isPlainObject(src.nursery) ? src.nursery : null;
+  const nurseryUntil = rawNursery ? Number(rawNursery.until) : NaN;
+  const nurseryStarted = rawNursery ? Number(rawNursery.startedAt) : NaN;
+  merged.nursery = Number.isFinite(nurseryUntil) && nurseryUntil > 0
+    ? { startedAt: Number.isFinite(nurseryStarted) ? nurseryStarted : nurseryUntil, until: nurseryUntil }
+    : null;
 
   merged.equippedItems = Array.isArray(src.equippedItems)
     ? [...new Set(src.equippedItems.filter((x) => typeof x === 'string'))]

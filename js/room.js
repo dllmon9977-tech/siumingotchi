@@ -1,7 +1,7 @@
-import { GENDER_LABELS } from './config.js?v=20270101s1';
-import { getSleepRemainingSeconds, isForcedSleepTime } from './simulation.js?v=20270101s1';
-import { renderPetSpriteHtml } from './sprites.js?v=20270101s1';
-import { SKY_LABELS } from './weather.js?v=20270101s1';
+import { GENDER_LABELS } from './config.js?v=20270102n1';
+import { getSleepRemainingSeconds, isForcedSleepTime, isInNursery, getNurseryRemainingMs } from './simulation.js?v=20270102n1';
+import { renderPetSpriteHtml } from './sprites.js?v=20270102n1';
+import { SKY_LABELS } from './weather.js?v=20270102n1';
 
 function escapeHtml(str) {
   return String(str)
@@ -172,7 +172,10 @@ export class RoomController {
       .map((pet) => {
         const isSelected = save?.selectedPetId === pet.id;
         const posX = this.positions.get(pet.id) ?? 50;
-        const sickBadge = pet.health?.isSick ? '<span class="actor-badge actor-badge--sick">🤒 病緊</span>' : '';
+        const inNursery = isInNursery(pet, Date.now());
+        const sickBadge = inNursery
+          ? `<span class="actor-badge actor-badge--nursery" data-nursery-badge="${escapeHtml(pet.id)}">🏫 托兒所 ${formatMmSs(getNurseryRemainingMs(pet, Date.now()) / 1000)}</span>`
+          : pet.health?.isSick ? '<span class="actor-badge actor-badge--sick">🤒 病緊</span>' : '';
         const genderDot = pet.gender === 'boy' ? 'name-plaque--boy' : 'name-plaque--girl';
         return `
           <button
@@ -283,6 +286,10 @@ export class RoomController {
   updateSleepCountdowns(save) {
     if (!save || !Array.isArray(save.pets)) return;
     for (const pet of save.pets) {
+      const badge = this.rootEl.querySelector(`[data-nursery-badge="${pet.id}"]`);
+      if (badge && isInNursery(pet, Date.now())) {
+        badge.textContent = `🏫 托兒所 ${formatMmSs(getNurseryRemainingMs(pet, Date.now()) / 1000)}`;
+      }
       if (!pet.isSleeping) continue;
       const line = this.rootEl.querySelector(`[data-sleep-line="${pet.id}"]`);
       if (line) {

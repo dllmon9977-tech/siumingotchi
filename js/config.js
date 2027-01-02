@@ -277,6 +277,17 @@ export const WORK_CONFIG = Object.freeze({
   ]),
 });
 
+// Nursery （托兒所）: free 12-hour care. Staff keep hunger/happy/clean at a
+// healthy level, clear poop, and the pet cannot get sick or run away.
+// Growth (stage by age) keeps counting while at nursery.
+export const NURSERY_CONFIG = Object.freeze({
+  durationMs: 12 * HOUR_MS,
+  targetStat: 90,        // hunger/happy/clean are raised toward this, never drop
+  recoverPerMinute: 1,   // +1 per minute toward targetStat
+  energyFloor: 50,       // nap time: energy never falls below this at nursery
+  cureAfterSec: 1800,    // staff medicine cures sickness after 30 minutes
+});
+
 export const IQ_CONFIG = Object.freeze({ min: 0, max: 100, defaultValue: 50, unlockStages: Object.freeze(['teen', 'adult']) });
 
 export const ACTIVITY_CONFIG = Object.freeze({

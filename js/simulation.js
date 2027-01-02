@@ -17,8 +17,9 @@ import {
   ACTIVITY_CONFIG,
   IQ_CONFIG,
   SLEEP_SCHEDULE,
-} from './config.js';
-import { appendLog, createDefaultPet, createEmptySave } from './save.js';
+  NURSERY_CONFIG,
+} from './config.js?v=20270102n1';
+import { appendLog, createDefaultPet, createEmptySave } from './save.js?v=20270102n1';
 
 export function clamp(val, min = 0, max = 100) {
   return Math.max(min, Math.min(max, val));
@@ -254,6 +255,7 @@ export function getActivityCooldownRemainingMs() { return 0; } // activities hav
 export function doActivity(save, petId, activityId, nowMs = Date.now()) {
   const { pet, error } = getActivePet(save, petId);
   if (error) return { ok: false, error };
+  const nb = nurseryBlock(pet, nowMs); if (nb) return nb;
   const cfg = ACTIVITY_CONFIG[activityId];
   if (!cfg) return { ok: false, error: '冇呢個活動' };
   if (!isIqUnlocked(pet.stage)) return { ok: false, error: '青年期解鎖：青年／成人先可以睇短劇同返學！' };
@@ -360,6 +362,55 @@ export function getSleepRemainingSeconds(pet, nowMs = Date.now()) {
   return Math.max(0, Math.ceil(missingPoints * DECAY_INTERVALS_SEC.sleepEnergyGain - elapsedInCurrentTick));
 }
 
+// --- Nursery （托兒所） ---
+export function isInNursery(pet, nowMs = Date.now()) {
+  return Boolean(pet?.nursery && Number.isFinite(pet.nursery.until) && nowMs < pet.nursery.until);
+}
+export function getNurseryRemainingMs(pet, nowMs = Date.now()) {
+  return isInNursery(pet, nowMs) ? pet.nursery.until - nowMs : 0;
+}
+function nurseryBlock(pet, nowMs) {
+  return isInNursery(pet, nowMs)
+    ? { ok: false, error: `「${pet.name}」喺托兒所，提早接返先啦！` }
+    : null;
+}
+export function sendToNursery(save, petId, nowMs = Date.now()) {
+  const { pet, error } = getActivePet(save, petId);
+  if (error) return { ok: false, error };
+  if (isInNursery(pet, nowMs)) return { ok: false, error: `「${pet.name}」已經喺托兒所喇` };
+  pet.nursery = { startedAt: nowMs, until: nowMs + NURSERY_CONFIG.durationMs };
+  pet.poop.count = 0;
+  pet.decayTimers.poopSec = 0;
+  pet.decayTimers.neglectSec = 0;
+  appendLog(save, `送咗「${pet.name}」去托兒所（12 小時，免費），姑娘會照顧飽腹、心情同清潔，唔使擔心！`, nowMs);
+  return { ok: true, until: pet.nursery.until };
+}
+export function pickUpFromNursery(save, petId, nowMs = Date.now()) {
+  const { pet, error } = getActivePet(save, petId);
+  if (error) return { ok: false, error };
+  if (!pet.nursery) return { ok: false, error: `「${pet.name}」唔喺托兒所` };
+  const early = nowMs < pet.nursery.until;
+  pet.nursery = null;
+  appendLog(save, early ? `提早接咗「${pet.name}」返屋企！` : `「${pet.name}」托兒所時間到，接返屋企喇！`, nowMs);
+  return { ok: true, early };
+}
+// Expire finished nursery stays (exact until time). Returns true if changed.
+export function expireNursery(save, nowMs = Date.now()) {
+  if (!save || !Array.isArray(save.pets)) return false;
+  let changed = false;
+  for (const pet of save.pets) {
+    if (pet.nursery && nowMs >= pet.nursery.until) {
+      const until = pet.nursery.until;
+      pet.nursery = null;
+      changed = true;
+      if (!pet.health?.hasRunAway) {
+        appendLog(save, `「${pet.name}」托兒所 12 小時夠鐘，返到屋企喇！`, until);
+      }
+    }
+  }
+  return changed;
+}
+
 // --- Simulation Tick (with exact offline catch-up) ---
 function stepPetBySeconds(save, pet, deltaSec, currentTimeMs, rng) {
   if (deltaSec <= 0 || pet.health.hasRunAway) return;
@@ -380,6 +431,55 @@ function stepPetBySeconds(save, pet, deltaSec, currentTimeMs, rng) {
       // Adult reveal: roll rainbow colour now (locked earlier or just now).
       ensureRainbowColor(pet, rng);
     }
+  }
+
+  // 1b. Nursery care: stats recover toward healthy level and never drop,
+  // poop is cleared, no sickness, no runaway. Growth above still counts.
+  if (pet.nursery && currentTimeMs <= pet.nursery.until) {
+    pet.decayTimers.hungerSec += deltaSec;
+    const gain = Math.floor(pet.decayTimers.hungerSec / 60) * NURSERY_CONFIG.recoverPerMinute;
+    pet.decayTimers.hungerSec -= Math.floor(pet.decayTimers.hungerSec / 60) * 60;
+    for (const key of ['hunger', 'happy', 'clean']) {
+      if (pet.stats[key] < NURSERY_CONFIG.targetStat) {
+        pet.stats[key] = Math.min(NURSERY_CONFIG.targetStat, pet.stats[key] + gain);
+      }
+    }
+    pet.decayTimers.happySec = 0;
+    pet.decayTimers.cleanSec = 0;
+    pet.poop.count = 0;
+    pet.poop.feedBoostSec = 0;
+    pet.decayTimers.poopSec = 0;
+    pet.decayTimers.neglectSec = 0;
+    if (pet.health.isSick) {
+      pet.decayTimers.sickSec += deltaSec;
+      if (pet.decayTimers.sickSec >= NURSERY_CONFIG.cureAfterSec) {
+        pet.health.isSick = false;
+        pet.health.sickSince = null;
+        pet.decayTimers.sickSec = 0;
+        appendLog(save, `托兒所姑娘餵咗藥「${pet.name}」食，好返晒喇！`, currentTimeMs);
+      }
+    } else {
+      pet.decayTimers.sickSec = 0;
+    }
+    // Energy: normal sleep recovery; awake energy never falls below floor.
+    if (pet.isSleeping) {
+      pet.decayTimers.energySec += deltaSec;
+      if (pet.decayTimers.energySec >= DECAY_INTERVALS_SEC.sleepEnergyGain) {
+        const egain = Math.floor(pet.decayTimers.energySec / DECAY_INTERVALS_SEC.sleepEnergyGain);
+        pet.decayTimers.energySec -= egain * DECAY_INTERVALS_SEC.sleepEnergyGain;
+        pet.stats.energy = clamp(pet.stats.energy + egain);
+      }
+      if (pet.stats.energy >= 100 && !isForcedSleepTime(currentTimeMs)) {
+        pet.isSleeping = false;
+        pet.forcedSleep = false;
+        pet.sleepStartedAt = null;
+        pet.decayTimers.energySec = 0;
+      }
+    } else {
+      pet.stats.energy = Math.max(NURSERY_CONFIG.energyFloor, pet.stats.energy);
+      pet.decayTimers.energySec = 0;
+    }
+    return;
   }
 
   // 2. Hunger decay (180s -1, awake & asleep)
@@ -504,6 +604,7 @@ export function simulateTo(save, nowMs = Date.now(), rng = Math.random) {
   const totalElapsedSec = Math.max(0, (nowMs - startMs) / 1000);
   if (totalElapsedSec <= 0) {
     // Still check immediate stage alignment if bornAt was edited
+    expireNursery(save, nowMs);
     for (const pet of save.pets) {
       stepPetBySeconds(save, pet, 0, nowMs, rng);
     }
@@ -525,15 +626,25 @@ export function simulateTo(save, nowMs = Date.now(), rng = Math.random) {
     const anySleeping = save.pets.some((p) => p.isSleeping && !p.health.hasRunAway);
     const maxStep = anySleeping ? 10 : 60;
     const boundaryStep = Math.max(0.001, (getNextSleepBoundaryMs(cursorMs) - cursorMs) / 1000);
-    const step = Math.min(remaining, maxStep, boundaryStep);
+    // Never step over a nursery expiry: care applies up to `until`,
+    // normal decay resumes only after it (offline catch-up included).
+    let nurseryStep = Infinity;
+    for (const p of save.pets) {
+      if (p.nursery && p.nursery.until > cursorMs) {
+        nurseryStep = Math.min(nurseryStep, (p.nursery.until - cursorMs) / 1000);
+      }
+    }
+    const step = Math.min(remaining, maxStep, boundaryStep, nurseryStep);
     cursorMs += step * 1000;
     for (const pet of save.pets) {
       stepPetBySeconds(save, pet, step, cursorMs, rng);
     }
+    expireNursery(save, cursorMs);
     enforceForcedSleep(save, cursorMs);
     remaining -= step;
   }
 
+  expireNursery(save, nowMs);
   enforceForcedSleep(save, nowMs);
   save.lastTickAt = nowMs;
   return save;
@@ -550,6 +661,7 @@ function getActivePet(save, petId) {
 export function feedPet(save, petId, foodId, nowMs = Date.now()) {
   const { pet, error } = getActivePet(save, petId);
   if (error) return { ok: false, error };
+  const nb = nurseryBlock(pet, nowMs); if (nb) return nb;
   if (pet.isSleeping) return { ok: false, error: isForcedSleepTime(nowMs) ? `「${pet.name}」強制瞓覺中，朝早 8 點起身先食嘢啦！` : `「${pet.name}」瞓緊覺，叫醒佢先食嘢啦！` };
 
   const food = FOODS[foodId];
@@ -590,6 +702,7 @@ export function feedPet(save, petId, foodId, nowMs = Date.now()) {
 export function playWithPet(save, petId, nowMs = Date.now()) {
   const { pet, error } = getActivePet(save, petId);
   if (error) return { ok: false, error };
+  const nb = nurseryBlock(pet, nowMs); if (nb) return nb;
   if (pet.isSleeping) return { ok: false, error: `「${pet.name}」瞓緊覺` };
   if (pet.health.isSick) return { ok: false, error: `「${pet.name}」病緊，食藥先再玩啦` };
   if (pet.stats.energy < 10) return { ok: false, error: `「${pet.name}」太攰喇，去瞓覺先啦` };
@@ -602,7 +715,10 @@ export function playWithPet(save, petId, nowMs = Date.now()) {
 }
 
 export function toggleSleepAll(save, nowMs = Date.now()) {
-  const activePets = save.pets.filter((p) => !p.health.hasRunAway);
+  const activePets = save.pets.filter((p) => !p.health.hasRunAway && !isInNursery(p, nowMs));
+  if (activePets.length === 0 && save.pets.some((p) => isInNursery(p, nowMs))) {
+    return { ok: false, error: '喺托兒所姑娘會安排瞓覺，唔使操心！' };
+  }
   if (activePets.length === 0) return { ok: false, error: '目前冇寵物喺房入面' };
   if (isForcedSleepTime(nowMs)) {
     enforceForcedSleep(save, nowMs);
@@ -645,6 +761,7 @@ export function toggleSleepAll(save, nowMs = Date.now()) {
 export function bathPet(save, petId, nowMs = Date.now()) {
   const { pet, error } = getActivePet(save, petId);
   if (error) return { ok: false, error };
+  const nb = nurseryBlock(pet, nowMs); if (nb) return nb;
   if (pet.isSleeping) return { ok: false, error: `「${pet.name}」瞓緊覺` };
 
   pet.stats.clean = clamp(pet.stats.clean + 45);
@@ -657,6 +774,7 @@ export function bathPet(save, petId, nowMs = Date.now()) {
 export function patPet(save, petId, nowMs = Date.now()) {
   const { pet, error } = getActivePet(save, petId);
   if (error) return { ok: false, error };
+  const nb = nurseryBlock(pet, nowMs); if (nb) return nb;
   if (pet.isSleeping) return { ok: false, error: `「${pet.name}」瞓緊覺，唔好整醒佢` };
 
   pet.stats.happy = clamp(pet.stats.happy + 12);
@@ -667,6 +785,7 @@ export function patPet(save, petId, nowMs = Date.now()) {
 export function cleanPoop(save, petId, nowMs = Date.now()) {
   const { pet, error } = getActivePet(save, petId);
   if (error) return { ok: false, error };
+  const nb = nurseryBlock(pet, nowMs); if (nb) return nb;
 
   const totalPoops = save.pets.reduce((sum, p) => sum + (p.poop?.count || 0), 0);
   if (pet.poop.count === 0 && totalPoops === 0) {
@@ -684,6 +803,7 @@ export function cleanPoop(save, petId, nowMs = Date.now()) {
 export function giveMedicine(save, petId, nowMs = Date.now()) {
   const { pet, error } = getActivePet(save, petId);
   if (error) return { ok: false, error };
+  const nb = nurseryBlock(pet, nowMs); if (nb) return nb;
   if (!pet.health.isSick) return { ok: false, error: `「${pet.name}」好健康，唔使食藥` };
 
   pet.health.isSick = false;
@@ -714,6 +834,7 @@ export function getWorkCooldownRemainingMs(save, nowMs = Date.now()) {
 export function doCardboardWork(save, petId, nowMs = Date.now(), rng = Math.random) {
   const { pet, error } = getActivePet(save, petId);
   if (error) return { ok: false, error };
+  const nb = nurseryBlock(pet, nowMs); if (nb) return nb;
   if (!isStageUnlockedForWorkAndShop(pet.stage)) {
     return { ok: false, error: '青年期解鎖：嬰兒同小朋友唔可以去執紙皮！' };
   }
@@ -745,6 +866,7 @@ export function doCardboardWork(save, petId, nowMs = Date.now(), rng = Math.rand
 export function buyShopItem(save, petId, itemId, nowMs = Date.now()) {
   const { pet, error } = getActivePet(save, petId);
   if (error) return { ok: false, error };
+  const nb = nurseryBlock(pet, nowMs); if (nb) return nb;
   if (!isStageUnlockedForWorkAndShop(pet.stage)) {
     return { ok: false, error: '青年期解鎖：青年／成人先可以用商店！' };
   }
@@ -781,6 +903,7 @@ export function equipItemOnPet(pet, itemId) {
 export function toggleEquipShopItem(save, petId, itemId, nowMs = Date.now()) {
   const { pet, error } = getActivePet(save, petId);
   if (error) return { ok: false, error };
+  const nb = nurseryBlock(pet, nowMs); if (nb) return nb;
   if (!isStageUnlockedForWorkAndShop(pet.stage)) {
     return { ok: false, error: '青年期解鎖：青年／成人先可以戴飾物！' };
   }

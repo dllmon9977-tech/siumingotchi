@@ -1,5 +1,5 @@
-import { BRANCH_META, GENDER_LABELS, RAINBOW_COLORS, RAINBOW_COLOR_LABELS, SHOP_ITEM_MAP, STAGE_LABELS } from './config.js?v=20270101s1';
-import { getDisplayedBranch } from './simulation.js?v=20270101s1';
+import { BRANCH_META, GENDER_LABELS, RAINBOW_COLORS, RAINBOW_COLOR_LABELS, SHOP_ITEM_MAP, STAGE_LABELS } from './config.js?v=20270102n1';
+import { getDisplayedBranch } from './simulation.js?v=20270102n1';
 
 const KNOWN_READY_SPRITES = [
   'egg_girl.png','egg_boy.png','baby_girl.png','baby_boy.png',
@@ -11,7 +11,7 @@ const KNOWN_READY_SPRITES = [
   'adult_rainbow_purple.png','adult_rainbow_green.png',
   'adult_rainbow_yellow.png','adult_rainbow_red.png',
 ];
-const SPRITE_VERSION = '20270101s1';
+const SPRITE_VERSION = '20270102n1';
 // Default to known sprites so a failed/stale manifest never blanks the pet;
 // the <img> onerror fallback below is the real existence check.
 let manifestCache = { ready: [...KNOWN_READY_SPRITES] };

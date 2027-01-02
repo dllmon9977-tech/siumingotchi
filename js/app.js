@@ -11,14 +11,14 @@ import {
   WORK_CONFIG,
   ACTIVITY_CONFIG,
   WEATHER_CONFIG,
-} from './config.js?v=20270101s1';
+} from './config.js?v=20270102n1';
 import {
   decodeSaveCode,
   encodeSaveCode,
   loadSaveFromStorage,
   migrateSave,
   writeSaveToStorage,
-} from './save.js?v=20270101s1';
+} from './save.js?v=20270102n1';
 import {
   bathPet,
   buyShopItem,
@@ -43,15 +43,19 @@ import {
   simulateTo,
   toggleEquipShopItem,
   toggleSleepAll,
-} from './simulation.js?v=20270101s1';
-import { loadSpriteManifest, renderEggPlaceholderHtml } from './sprites.js?v=20270101s1';
-import { RoomController } from './room.js?v=20270101s1';
+  sendToNursery,
+  pickUpFromNursery,
+  isInNursery,
+  getNurseryRemainingMs,
+} from './simulation.js?v=20270102n1';
+import { loadSpriteManifest, renderEggPlaceholderHtml } from './sprites.js?v=20270102n1';
+import { RoomController } from './room.js?v=20270102n1';
 import {
   fetchHongKongWeather,
   isWeatherRecordStale,
   msUntilNextHourlyWeatherRefresh,
   shouldForceWeatherRefresh,
-} from './weather.js?v=20270101s1';
+} from './weather.js?v=20270102n1';
 
 function escapeHtml(str) {
   return String(str)
@@ -116,6 +120,8 @@ class SiumingotchiApp {
       btnSleep: document.getElementById('btn-sleep'),
       btnPoop: document.getElementById('btn-poop'),
       btnMedicine: document.getElementById('btn-medicine'),
+      btnNursery: document.getElementById('btn-nursery'),
+      nurseryBox: document.getElementById('nursery-box'),
       foodSection: document.getElementById('food-section'),
       foodStageBadge: document.getElementById('food-stage-badge'),
       foodList: document.getElementById('food-list'),
@@ -305,9 +311,9 @@ class SiumingotchiApp {
   onSecondTick() {
     this.checkWeatherFreshness();
     if (!this.save || this.save.pets.length === 0) return;
-    const prevSnapshot = this.save.pets.map((p) => `${p.stage}|${p.isSleeping}|${p.health.isSick}|${p.health.hasRunAway}|${p.poop.count}`).join(';');
+    const prevSnapshot = this.save.pets.map((p) => `${p.stage}|${p.isSleeping}|${p.health.isSick}|${p.health.hasRunAway}|${p.poop.count}|${p.nursery ? p.nursery.until : 0}`).join(';');
     simulateTo(this.save, Date.now());
-    const nextSnapshot = this.save.pets.map((p) => `${p.stage}|${p.isSleeping}|${p.health.isSick}|${p.health.hasRunAway}|${p.poop.count}`).join(';');
+    const nextSnapshot = this.save.pets.map((p) => `${p.stage}|${p.isSleeping}|${p.health.isSick}|${p.health.hasRunAway}|${p.poop.count}|${p.nursery ? p.nursery.until : 0}`).join(';');
 
     if (prevSnapshot !== nextSnapshot) {
       this.persist();
@@ -643,6 +649,9 @@ class SiumingotchiApp {
     else if (action === 'pat') res = patPet(this.save, pet.id, Date.now());
     else if (action === 'clean-poop') res = cleanPoop(this.save, pet.id, Date.now());
     else if (action === 'medicine') res = giveMedicine(this.save, pet.id, Date.now());
+    else if (action === 'nursery') res = isInNursery(pet, Date.now())
+      ? pickUpFromNursery(this.save, pet.id, Date.now())
+      : sendToNursery(this.save, pet.id, Date.now());
 
     if (!res) return;
     if (!res.ok) {
@@ -747,14 +756,20 @@ class SiumingotchiApp {
     const branchBadge = pet.branch?.locked && pet.branch.current
       ? `<span class="summary-chip">分支：${escapeHtml(BRANCH_META[pet.branch.current].name)}（已鎖定）</span>`
       : '';
-    const sickChip = pet.health.isSick ? '<span class="summary-chip summary-chip--alert">🤒 發燒中</span>' : '';
-    const poopChip = pet.poop.count > 0 ? `<span class="summary-chip summary-chip--alert">💩 便便 ×${pet.poop.count}</span>` : '';
+    const inNursery = isInNursery(pet, Date.now());
+    const nurseryChip = inNursery
+      ? `<span class="summary-chip summary-chip--nursery">🏫 托兒所中，仲有 ${formatDurationHms(getNurseryRemainingMs(pet, Date.now()))}</span>`
+      : '';
+    // No care alerts while at nursery: staff are looking after the pet.
+    const sickChip = !inNursery && pet.health.isSick ? '<span class="summary-chip summary-chip--alert">🤒 發燒中</span>' : '';
+    const poopChip = !inNursery && pet.poop.count > 0 ? `<span class="summary-chip summary-chip--alert">💩 便便 ×${pet.poop.count}</span>` : '';
     const runawayChip = pet.health.hasRunAway ? '<span class="summary-chip summary-chip--alert">📮 已離家出走</span>' : '';
 
     this.el.petSummary.innerHTML = `
       <span class="summary-chip ${genderChipClass}">${escapeHtml(pet.name)}（${GENDER_LABELS[pet.gender]}）</span>
       <span class="summary-chip">${STAGE_LABELS[pet.stage]}</span>
       ${branchBadge}
+      ${nurseryChip}
       ${sickChip}
       ${poopChip}
       ${runawayChip}
@@ -797,8 +812,23 @@ class SiumingotchiApp {
     this.el.btnSleep.disabled = forcedSleep;
 
     const totalPoops = this.save.pets.reduce((sum, p) => sum + (p.poop?.count || 0), 0);
-    this.el.btnPoop.disabled = totalPoops === 0;
-    this.el.btnMedicine.disabled = !pet.health.isSick;
+    this.el.btnPoop.disabled = totalPoops === 0 || inNursery;
+    this.el.btnMedicine.disabled = !pet.health.isSick || inNursery;
+    if (this.el.btnNursery) {
+      this.el.btnNursery.textContent = inNursery ? '🏠 提早接返' : '🏫 送托兒所（12小時）';
+      this.el.btnNursery.disabled = pet.health.hasRunAway;
+    }
+    if (this.el.nurseryBox) {
+      this.el.nurseryBox.hidden = !inNursery;
+      if (inNursery) {
+        this.el.nurseryBox.innerHTML = `🏫 <strong>「${escapeHtml(pet.name)}」喺托兒所</strong>，仲有 <strong>${formatDurationHms(getNurseryRemainingMs(pet, Date.now()))}</strong>。姑娘會照顧飽腹、心情同清潔，唔會病、唔會離家出走，便便自動清，成長照計，唔使你照顧。撳「提早接返」可以即刻接返屋企。`;
+      }
+    }
+    // Care buttons pause while this pet is at nursery (pickup stays available).
+    document.querySelectorAll('[data-action]').forEach((btn) => {
+      const a = btn.getAttribute('data-action');
+      if (!['nursery','sleep','clean-poop','medicine'].includes(a)) btn.disabled = inNursery || pet.health.hasRunAway;
+    });
   }
 
   renderFoodAndBranch() {
@@ -810,7 +840,7 @@ class SiumingotchiApp {
     this.el.foodList.innerHTML = foods
       .map(
         (f) => `
-          <button type="button" class="food-btn" data-food-id="${escapeHtml(f.id)}">
+          <button type="button" class="food-btn" data-food-id="${escapeHtml(f.id)}" ${isInNursery(pet, Date.now()) ? 'disabled' : ''}>
             <span class="food-btn__name">${f.emoji} ${escapeHtml(f.name)}</span>
             <span class="food-btn__tag">${escapeHtml(f.tag)}</span>
           </button>
@@ -856,7 +886,7 @@ class SiumingotchiApp {
     if (!pet || !this.save || !this.el.activityBox) return;
     const unlocked = isIqUnlocked(pet.stage);
     const rows = Object.values(ACTIVITY_CONFIG).map((cfg) => {
-      const disabled = !unlocked || pet.isSleeping || pet.health.isSick || pet.health.hasRunAway || (cfg.energy < 0 && pet.stats.energy < -cfg.energy);
+      const disabled = !unlocked || pet.isSleeping || pet.health.isSick || pet.health.hasRunAway || isInNursery(pet, Date.now()) || (cfg.energy < 0 && pet.stats.energy < -cfg.energy);
       const label = !unlocked ? '🔒 青年期解鎖' : `${cfg.emoji} ${cfg.name}`;
       return `<div class="activity-row"><span><strong>${cfg.emoji} ${cfg.name}</strong> <span class="activity-info">${cfg.desc}</span></span><button type="button" class="btn btn--primary btn--sm" data-activity="${cfg.id}" ${disabled ? 'disabled' : ''}>${label}</button></div>`;
     }).join('');
@@ -868,7 +898,7 @@ class SiumingotchiApp {
     if (!pet || !this.save) return;
     const unlocked = isStageUnlockedForWorkAndShop(pet.stage);
     const cdMs = getWorkCooldownRemainingMs(this.save, Date.now());
-    const disabled = !unlocked || cdMs > 0 || pet.stats.energy < WORK_CONFIG.energyCost || pet.isSleeping || pet.health.isSick || pet.health.hasRunAway;
+    const disabled = !unlocked || cdMs > 0 || pet.stats.energy < WORK_CONFIG.energyCost || pet.isSleeping || pet.health.isSick || pet.health.hasRunAway || isInNursery(pet, Date.now());
 
     const btnLabel = !unlocked
       ? '🔒 青年期解鎖'
