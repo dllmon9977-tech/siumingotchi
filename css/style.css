@@ -1215,3 +1215,9 @@ button {
     justify-content: flex-end;
   }
 }
+
+/* Nursery （托兒所） */
+.action-btn--nursery { background: #eef6ff; border-color: #b9d4f5; }
+.nursery-box { margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: #eef6ff; border: 1px solid #b9d4f5; font-size: 14px; line-height: 1.55; }
+.summary-chip--nursery { background: #eef6ff; border-color: #b9d4f5; color: #24507e; }
+.actor-badge--nursery { font-size: .66rem; font-weight: 700; background: #eef6ff; border: 1px solid #b9d4f5; border-radius: 999px; padding: 1px 6px; color: #24507e; white-space: nowrap; }
